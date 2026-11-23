@@ -175,9 +175,9 @@ func (d *Daemon) mountLoop(ctx context.Context, j config.Job) {
 		var se *engine.SyncError
 		switch {
 		case errors.Is(err, engine.ErrPaused):
-			d.emit(Event{Job: j.Name, State: StatePaused, Message: err.Error()})
+			d.emit(Event{Job: j.Name, State: StatePaused, Message: err.Error(), Kind: pausedKind(err)})
 		case errors.As(err, &se) && se.Pause:
-			d.emit(Event{Job: j.Name, State: StatePaused, Message: se.Message})
+			d.emit(Event{Job: j.Name, State: StatePaused, Message: se.Message, Kind: string(se.Kind)})
 		default:
 			d.emit(Event{Job: j.Name, State: StateFailed, Message: err.Error()})
 		}
@@ -482,12 +482,21 @@ func (d *Daemon) pass(parent context.Context, j config.Job) {
 	case ctx.Err() != nil:
 		d.emit(Event{Job: j.Name, State: StateIdle, Message: "stopped"})
 	case errors.Is(err, engine.ErrPaused):
-		d.emit(Event{Job: j.Name, State: StatePaused, Message: err.Error()})
+		d.emit(Event{Job: j.Name, State: StatePaused, Message: err.Error(), Kind: pausedKind(err)})
 	case errors.As(err, &se) && se.Pause:
-		d.emit(Event{Job: j.Name, State: StatePaused, Message: se.Message})
+		d.emit(Event{Job: j.Name, State: StatePaused, Message: se.Message, Kind: string(se.Kind)})
 	default:
 		d.emit(Event{Job: j.Name, State: StateFailed, Message: err.Error()})
 	}
+}
+
+// pausedKind is what caused the pause an ErrPaused error reports, if known.
+func pausedKind(err error) string {
+	var pe *engine.PausedError
+	if errors.As(err, &pe) {
+		return pe.Kind
+	}
+	return ""
 }
 
 // emit records the job's new state and tells every subscriber. A subscriber

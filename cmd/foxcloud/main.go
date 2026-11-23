@@ -27,13 +27,15 @@ import (
 const usage = `usage: foxcloud [-config path] <command> [args]
 
 commands:
-  run [-dry-run] [-force] <job>   run one sync pass
+  run [-dry-run] [-force] <job>   run one sync pass; -dry-run lists the files it would delete,
+                                  -force lets it past max_delete and clears a pause
   status [job]                    show last success, failures and pauses
   conflicts [list|diff|keep|clean] bisync conflict copies: list, compare, resolve (conflicts -h)
   usage                           show how full the remote storage is
   check-names <job>               list names too long to upload once encrypted
   verify [-n 25] [-max-size 200M] <job>
                                   download a random sample, decrypt it and compare with the originals
+  review <job>                    list the files a paused job would delete, and ask whether to go ahead
   resume <job>                    clear a pause after fixing the cause (and sync, if the daemon is running)
   sync-now <job>                  ask the running daemon to sync a job now
   stop <job>                      ask the daemon to cancel a job's running pass
@@ -108,7 +110,17 @@ func run() error {
 		if fs.NArg() != 1 {
 			return errors.New("run needs exactly one job name")
 		}
-		return e.Run(ctx, fs.Arg(0), engine.RunOptions{DryRun: *dry, Force: *force})
+		if *dry && *force {
+			return errors.New("-dry-run and -force cannot be combined: review with -dry-run, then run again with -force")
+		}
+		if err := e.Run(ctx, fs.Arg(0), engine.RunOptions{DryRun: *dry, Force: *force}); err != nil || !*force {
+			return err
+		}
+		// A running daemon still shows the pause; this clears it and syncs once more.
+		if sock, serr := daemon.SocketPath(); serr == nil {
+			daemon.Do(sock, daemon.Request{Cmd: "resume", Job: fs.Arg(0)})
+		}
+		return nil
 	case "conflicts":
 		return conflictsCmd(cfg, args)
 	case "status":
@@ -147,6 +159,11 @@ func run() error {
 		}
 		fmt.Println("All names fit.")
 		return nil
+	case "review":
+		if len(args) != 1 {
+			return errors.New("review needs exactly one job name")
+		}
+		return review(ctx, e, args[0], os.Stdin, os.Stdout)
 	case "resume":
 		if len(args) != 1 {
 			return errors.New("resume needs exactly one job name")
@@ -165,6 +182,41 @@ func run() error {
 		flag.Usage()
 		return fmt.Errorf("unknown command %q", cmd)
 	}
+}
+
+// review is what a person does about a job paused for deleting too much: see
+// every file the next pass would delete and, if that is fine, let it through.
+// It is also what the tray opens in a terminal of its own.
+func review(ctx context.Context, e *engine.Engine, job string, in io.Reader, out io.Writer) error {
+	fmt.Fprintf(out, "Checking what %s would delete (this reads both sides, so it can take a while)...\n", job)
+	quiet := *e
+	quiet.Out = io.Discard
+	var planned []string
+	if err := quiet.Run(ctx, job, engine.RunOptions{DryRun: true, OnPlan: func(p []string) { planned = p }}); err != nil {
+		return err
+	}
+	if len(planned) == 0 {
+		fmt.Fprintln(out, "Nothing would be deleted now. If the cause is fixed, `foxcloud resume` clears the pause.")
+		return nil
+	}
+	fmt.Fprintf(out, "\n%d file(s) or folder(s) would be deleted:\n", len(planned))
+	for _, p := range planned {
+		fmt.Fprintln(out, "  - "+p)
+	}
+	fmt.Fprint(out, "\nDelete these and carry on syncing? Type yes to go ahead: ")
+	line, _ := bufio.NewReader(in).ReadString('\n')
+	if !strings.EqualFold(strings.TrimSpace(line), "yes") {
+		fmt.Fprintln(out, "Nothing was deleted; the job stays paused.")
+		return nil
+	}
+	if err := e.Run(ctx, job, engine.RunOptions{Force: true}); err != nil {
+		return err
+	}
+	if sock, err := daemon.SocketPath(); err == nil {
+		daemon.Do(sock, daemon.Request{Cmd: "resume", Job: job})
+	}
+	fmt.Fprintln(out, "Done: the job is running again.")
+	return nil
 }
 
 func secretCmd(args []string) error {

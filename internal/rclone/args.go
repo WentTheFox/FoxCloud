@@ -11,7 +11,8 @@ import (
 // Options tweak a single run.
 type Options struct {
 	DryRun bool
-	// Force bypasses rclone's max-delete safety check.
+	// Force bypasses the max-delete safety check. A dry run lifts the limit as
+	// well, so that it lists every deletion instead of stopping at the limit.
 	Force bool
 	// Resync makes a bisync run rebuild its baseline (newer file wins).
 	Resync bool
@@ -47,13 +48,15 @@ func Args(j config.Job, o Options) ([]string, error) {
 	if o.DryRun {
 		common = append(common, "--dry-run")
 	}
-	if o.Force {
-		common = append(common, "--force")
-	}
 	suffix := "." + o.Now.Format("20060102-150405")
 	// rclone sync takes a count, rclone bisync a percentage.
 	maxDelete := strconv.Itoa(j.MaxDelete)
 	maxDeletePercent := strconv.Itoa(j.MaxDeletePercent)
+	if o.Force || o.DryRun {
+		// "rclone sync" has no --force: its limit is lifted with -1.
+		maxDelete = "-1"
+		maxDeletePercent = "100"
+	}
 
 	var args []string
 	switch j.Role {
@@ -75,6 +78,9 @@ func Args(j config.Job, o Options) ([]string, error) {
 			"--resilient", "--recover", "--max-lock", "2m",
 			"--conflict-resolve", "newer", "--max-delete", maxDeletePercent,
 			"--backup-dir2", j.BackupDir}
+		if o.Force {
+			args = append(args, "--force")
+		}
 		if o.Resync {
 			args = append(args, "--resync", "--resync-mode", "newer")
 		}

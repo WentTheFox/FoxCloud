@@ -33,10 +33,13 @@ const (
 type Event struct {
 	Job string `json:"job"`
 	// Role is the job's role (push, pull, bisync, mount), filled in by the daemon.
-	Role    string    `json:"role,omitempty"`
-	State   State     `json:"state"`
-	Message string    `json:"message,omitempty"`
-	At      time.Time `json:"at"`
+	Role    string `json:"role,omitempty"`
+	State   State  `json:"state"`
+	Message string `json:"message,omitempty"`
+	// Kind, on a paused job, is what caused the pause (a classify.Kind such as
+	// "too-many-deletes"), so a client can offer the matching way out.
+	Kind string    `json:"kind,omitempty"`
+	At   time.Time `json:"at"`
 	// Until is when a "waiting" hold ends.
 	Until *time.Time `json:"until,omitempty"`
 	// Update, on the one event whose Job is empty, is the newest release tag

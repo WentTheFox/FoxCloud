@@ -37,7 +37,7 @@ func (e *Engine) Mount(ctx context.Context, name string, onReady func(), onChang
 		return err
 	}
 	if st.Paused != nil {
-		return fmt.Errorf("%w: %s (run `foxcloud resume %s` once fixed)", ErrPaused, st.Paused.Message, name)
+		return paused(st.Paused, "%v: %s (run `foxcloud resume %s` once fixed)", ErrPaused, st.Paused.Message, name)
 	}
 	args, err := rclone.MountArgs(job)
 	if err != nil {

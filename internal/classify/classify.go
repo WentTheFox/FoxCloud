@@ -40,7 +40,7 @@ var rules = []rule{
 	{regexp.MustCompile(`(?i)mountpoint path already exists|already mounted|directory not empty|mount point is busy`),
 		Failure{KindMountBusy, "The mount point is already in use or not empty. Pick an unused drive letter or an empty folder as mount_point.", false}},
 	{regexp.MustCompile(`(?i)too many deletes|max-delete|Safety abort`),
-		Failure{KindTooManyDel, "The sync would delete more files than max_delete allows. Check that the source folder is intact, then resume.", true}},
+		Failure{KindTooManyDel, "The sync would delete more files than max_delete allows. Check that the source folder is intact. `foxcloud run -dry-run <job>` lists the files that would be deleted; if that is fine, `foxcloud run -force <job>` lets the pass through.", true}},
 	{regexp.MustCompile(`(?i)differ(?:s|ing)? only (?:in|by) case|case[- ]insensitive`),
 		Failure{KindCaseClash, "Two files or folders differ only by letter case, which Windows cannot hold side by side. Rename one, then resume.", true}},
 	{regexp.MustCompile(`(?i)access is denied|permission denied|operation not permitted`),

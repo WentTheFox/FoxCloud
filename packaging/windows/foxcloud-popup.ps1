@@ -275,13 +275,21 @@ function Update-Popup {
         } else {
             $row.Controls.Add((New-Button 'Sync now' 84 { [Cli]::Run($form, $Bin, "sync-now `"$jobName`"", [Action[string, int]]{ param($o, $x) }) | Out-Null }.GetNewClosure()))
         }
-        if ($j.state -eq 'paused') {
+        if ($j.state -eq 'paused' -and $j.kind -eq 'too-many-deletes') {
+            # Resuming would only trip the limit again: show the files first, and
+            # let the person approve them in a terminal of their own.
+            $row.Controls.Add((New-Button 'Review deletions…' 128 {
+                # cmd /k strips the first and last quote of the line, so wrap the whole command in a pair.
+                Start-Process cmd.exe -ArgumentList '/k', "`"`"$Bin`" review `"$jobName`"`""
+                $form.Close()
+            }.GetNewClosure()))
+        } elseif ($j.state -eq 'paused') {
             $row.Controls.Add((New-Button 'Resume' 74 { [Cli]::Run($form, $Bin, "resume `"$jobName`"", [Action[string, int]]{ param($o, $x) }) | Out-Null }.GetNewClosure()))
         }
         if ($j.conflicts -gt 0) {
             $row.Controls.Add((New-Button 'Resolve…' 80 {
                 # The resolver is interactive, so it gets a terminal of its own.
-                Start-Process cmd.exe -ArgumentList '/k', "`"$Bin`" conflicts list"
+                Start-Process cmd.exe -ArgumentList '/k', "`"`"$Bin`" conflicts list`""
                 $form.Close()
             }.GetNewClosure()))
         }

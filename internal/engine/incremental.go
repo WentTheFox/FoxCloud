@@ -49,7 +49,7 @@ func (e *Engine) Apply(ctx context.Context, name string, ops delta.Ops) error {
 		return err
 	}
 	if st.Paused != nil {
-		return fmt.Errorf("%w: %s (run `foxcloud resume %s` once fixed)", ErrPaused, st.Paused.Message, name)
+		return paused(st.Paused, "%v: %s (run `foxcloud resume %s` once fixed)", ErrPaused, st.Paused.Message, name)
 	}
 	push := job.Role == config.RolePush
 	if push && job.MaxDelete > 0 && ops.Deletes > job.MaxDelete {

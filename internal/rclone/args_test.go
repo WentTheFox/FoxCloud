@@ -34,8 +34,14 @@ func TestArgs(t *testing.T) {
 			append([]string{"bisync", "foxcrypt:", "/data", "--resilient", "--recover", "--max-lock", "2m",
 				"--conflict-resolve", "newer", "--max-delete", "20", "--backup-dir2", "/data.bak",
 				"--resync", "--resync-mode", "newer"}, bisyncTail...)},
-		{"push dry run force", config.RolePush, Options{Now: now, DryRun: true, Force: true},
-			append([]string{"sync", "/data", "foxcrypt:", "--max-delete", "5"}, append(tail, "--dry-run", "--force")...)},
+		// rclone sync has no --force; its limit is lifted with -1. A dry run lifts it too, to list everything.
+		{"push dry run", config.RolePush, Options{Now: now, DryRun: true},
+			append([]string{"sync", "/data", "foxcrypt:", "--max-delete", "-1"}, append(tail, "--dry-run")...)},
+		{"push force", config.RolePush, Options{Now: now, Force: true},
+			append([]string{"sync", "/data", "foxcrypt:", "--max-delete", "-1"}, tail...)},
+		{"bisync force", config.RoleBisync, Options{Now: now, Force: true},
+			append([]string{"bisync", "foxcrypt:", "/data", "--resilient", "--recover", "--max-lock", "2m",
+				"--conflict-resolve", "newer", "--max-delete", "100", "--backup-dir2", "/data.bak", "--force"}, bisyncTail...)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

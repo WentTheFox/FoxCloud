@@ -15,6 +15,7 @@ import (
 
 	"fyne.io/systray"
 
+	"github.com/WentTheFox/FoxCloud/internal/classify"
 	"github.com/WentTheFox/FoxCloud/internal/daemon"
 	"github.com/WentTheFox/FoxCloud/internal/proc"
 )
@@ -36,6 +37,7 @@ func Run(ctx context.Context, sock string, theme Theme, followTheme bool, logf f
 		slots      []*systray.MenuItem
 		slotJob    [maxJobSlots]string
 		slotPaused [maxJobSlots]bool
+		slotReview [maxJobSlots]bool // paused for deleting too much: review before resuming
 		offline    *systray.MenuItem
 		syncAll    *systray.MenuItem
 		updItem    *systray.MenuItem
@@ -64,11 +66,13 @@ func Run(ctx context.Context, sock string, theme Theme, followTheme bool, logf f
 			if i < len(jobs) {
 				slotJob[i] = jobs[i].Job
 				slotPaused[i] = jobs[i].State == daemon.StatePaused
+				slotReview[i] = slotPaused[i] && jobs[i].Kind == string(classify.KindTooManyDel)
 				it.SetTitle(JobLine(jobs[i]))
 				it.Show()
 			} else {
 				slotJob[i] = ""
 				slotPaused[i] = false
+				slotReview[i] = false
 				it.Hide()
 			}
 		}
@@ -124,9 +128,17 @@ func Run(ctx context.Context, sock string, theme Theme, followTheme bool, logf f
 					select {
 					case <-it.ClickedCh:
 						mu.Lock()
-						job, paused := slotJob[i], slotPaused[i]
+						job, paused, review := slotJob[i], slotPaused[i], slotReview[i]
 						mu.Unlock()
 						if job == "" {
+							continue
+						}
+						// Too many deletions: resuming blindly would only pause again, so show
+						// the files and let the person decide.
+						if review {
+							if err := openReview(job); err != nil {
+								logf("review %s: %v", job, err)
+							}
 							continue
 						}
 						// A paused job needs a person to say the cause is dealt with:
@@ -248,21 +260,49 @@ func startService() (string, error) {
 	return string(out), err
 }
 
-// runUpdate runs `foxcloud update`, from beside this executable when it is
-// there (the installed layout), else from the PATH.
-func runUpdate() (string, error) {
-	bin := "foxcloud"
+// foxcloudBin is the foxcloud executable beside this one when it is there (the
+// installed layout), else the name to find on the PATH.
+func foxcloudBin() string {
 	if exe, err := os.Executable(); err == nil {
 		name := "foxcloud"
 		if filepath.Ext(exe) == ".exe" {
 			name += ".exe"
 		}
 		if p := filepath.Join(filepath.Dir(exe), name); fileExists(p) {
-			bin = p
+			return p
 		}
 	}
-	out, err := proc.Hide(exec.Command(bin, "update")).CombinedOutput()
+	return "foxcloud"
+}
+
+// runUpdate runs `foxcloud update`.
+func runUpdate() (string, error) {
+	out, err := proc.Hide(exec.Command(foxcloudBin(), "update")).CombinedOutput()
 	return string(out), err
+}
+
+// openReview opens `foxcloud review <job>` in a terminal window of its own: it
+// lists the files a paused job would delete and asks before going ahead.
+func openReview(job string) error {
+	bin := foxcloudBin()
+	if runtime.GOOS == "windows" {
+		// Run it from its own folder by bare name: cmd mangles a quoted path after /k.
+		if filepath.IsAbs(bin) {
+			return exec.Command("cmd", "/c", "start", "FoxCloud review", "/d", filepath.Dir(bin),
+				"cmd", "/k", filepath.Base(bin), "review", job).Start()
+		}
+		return exec.Command("cmd", "/c", "start", "FoxCloud review", "cmd", "/k", bin, "review", job).Start()
+	}
+	for _, term := range []string{"x-terminal-emulator", "konsole", "gnome-terminal", "xterm"} {
+		if path, err := exec.LookPath(term); err == nil {
+			args := []string{"-e", bin, "review", job}
+			if term == "gnome-terminal" {
+				args = []string{"--", bin, "review", job}
+			}
+			return exec.Command(path, args...).Start()
+		}
+	}
+	return fmt.Errorf("no terminal program found; run `foxcloud review %s` yourself", job)
 }
 
 func fileExists(p string) bool {

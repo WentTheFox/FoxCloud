@@ -19,6 +19,20 @@ import (
 // ErrPaused means the job is waiting for a human to resume it.
 var ErrPaused = errors.New("job is paused")
 
+// PausedError is ErrPaused with the kind of failure that caused the pause, so a
+// client can offer the right way out.
+type PausedError struct {
+	Kind string
+	Msg  string
+}
+
+func (e *PausedError) Error() string        { return e.Msg }
+func (e *PausedError) Is(target error) bool { return target == ErrPaused }
+
+func paused(p *state.Failure, format string, args ...any) error {
+	return &PausedError{Kind: p.Kind, Msg: fmt.Sprintf(format, args...)}
+}
+
 // SyncError is a classified failure of a sync pass.
 type SyncError struct{ classify.Failure }
 
@@ -38,6 +52,9 @@ type Engine struct {
 type RunOptions struct {
 	DryRun bool
 	Force  bool
+	// OnPlan, for a dry run, receives the files the pass would delete instead
+	// of them being printed.
+	OnPlan func(deletes []string)
 	// OnResync is called when the pass is a full bisync resync, which has no
 	// meaningful progress estimate.
 	OnResync func()
@@ -69,8 +86,10 @@ func (e *Engine) Run(ctx context.Context, name string, opts RunOptions) error {
 	if err != nil {
 		return err
 	}
-	if st.Paused != nil {
-		return fmt.Errorf("%w: %s (run `foxcloud resume %s` once fixed)", ErrPaused, st.Paused.Message, name)
+	// A dry run changes nothing and a forced run is the way out of a pause, so
+	// both may go ahead; a plain run waits for a human.
+	if st.Paused != nil && !opts.DryRun && !opts.Force {
+		return paused(st.Paused, "%v: %s (run `foxcloud resume %s` once fixed)", ErrPaused, st.Paused.Message, name)
 	}
 	if job.RequireMount != "" {
 		if err := checkMounted(job.RequireMount); err != nil {
@@ -146,12 +165,25 @@ func (e *Engine) Run(ctx context.Context, name string, opts RunOptions) error {
 			}
 		}
 	}
-	output, runErr := rclone.RunLog(ctx, e.Rclone, args, env, e.Out, onRec)
+	out := e.Out
+	var planned *rclone.DeleteLister
 	if opts.DryRun {
+		planned = &rclone.DeleteLister{}
+		out = io.MultiWriter(e.Out, planned)
+	}
+	output, runErr := rclone.RunLog(ctx, e.Rclone, args, env, out, onRec)
+	if opts.DryRun {
+		if runErr == nil {
+			if opts.OnPlan != nil {
+				opts.OnPlan(planned.Paths())
+			} else {
+				planned.Report(e.Out)
+			}
+		}
 		return runErr // a dry run must not change the recorded state
 	}
 	if runErr == nil {
-		st.LastSuccess, st.LastFailure = e.now(), nil
+		st.LastSuccess, st.LastFailure, st.Paused = e.now(), nil, nil
 		st.Resynced = st.Resynced || job.Role == config.RoleBisync
 		return e.Store.Save(name, st)
 	}

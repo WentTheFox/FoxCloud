@@ -1,0 +1,14 @@
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - Dockerfile
+    statement: >-
+      The image defaults to root because existing homelab state volumes are
+      root-owned; switching the default USER needs a volume-ownership
+      migration. On Rathalos the daemon already runs as the image's rclone
+      user (uid 1009) via podSecurityContext. Revisit when the homelab
+      volumes are migrated.
+  - id: AVD-DS-0002
+    paths:
+      - Dockerfile
+    statement: Alias of the DS-0002 exception above (older check-ID spelling).

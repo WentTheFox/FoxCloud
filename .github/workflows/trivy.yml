@@ -38,6 +38,7 @@ jobs:
           limit-severities-for-sarif: true
           ignore-unfixed: true
           exit-code: '1'
+          trivyignores: .trivyignore.yaml
 
       - name: Upload Trivy results to the Security tab
         if: always()

@@ -8,6 +8,7 @@ type Kind string
 const (
 	KindPermissions   Kind = "permissions"
 	KindAuth          Kind = "auth"
+	KindKnownHosts    Kind = "known-hosts"
 	KindNetwork       Kind = "network"
 	KindCaseClash     Kind = "case-clash"
 	KindTooManyDel    Kind = "too-many-deletes"
@@ -45,6 +46,8 @@ var rules = []rule{
 		Failure{KindCaseClash, "Two files or folders differ only by letter case, which Windows cannot hold side by side. Rename one, then resume.", true}},
 	{regexp.MustCompile(`(?i)access is denied|permission denied|operation not permitted`),
 		Failure{KindPermissions, "A file could not be read or written because of its permissions. Check the access rights of the file named in the log.", false}},
+	{regexp.MustCompile(`(?i)couldn't parse known_hosts_file`),
+		Failure{KindKnownHosts, "The known_hosts file has a line that rclone cannot read. The log names the file and line number. Fix or remove that line, or point remote.known_hosts_file at a file holding only the server's host key.", false}},
 	{regexp.MustCompile(`(?i)unable to authenticate|handshake failed|no supported methods remain|host key|invalid access token`),
 		Failure{KindAuth, "Authentication with the server failed. Check the SSH key, the pinned host key and the crypt password.", false}},
 	{regexp.MustCompile(`(?i)connection refused|i/o timeout|no such host|network is unreachable|connection reset|broken pipe`),

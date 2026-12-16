@@ -20,7 +20,12 @@ func (e *Engine) resolveRemote(ctx context.Context) (config.Remote, error) {
 		}
 		r = mergeRemote(r, res)
 	}
-	return finaliseRemote(r)
+	r, err := finaliseRemote(r)
+	if err != nil {
+		return r, err
+	}
+	r.KnownHostsFile, err = usableKnownHosts(r.KnownHostsFile, e.Store.Dir)
+	return r, err
 }
 
 // mergeRemote fills the unset fields of r from the resolved SSH config.

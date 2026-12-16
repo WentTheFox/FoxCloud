@@ -67,7 +67,10 @@ func (e *Engine) Mount(ctx context.Context, name string, onReady func(), onChang
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	exited := make(chan struct{})
+	watched := make(chan struct{}) // closed once the goroutine is done with st
+	st.LastAttempt = e.now()
 	go func() {
+		defer close(watched)
 		t := time.NewTicker(readyEvery)
 		defer t.Stop()
 		deadline := time.After(readyTimeout)
@@ -79,6 +82,10 @@ func (e *Engine) Mount(ctx context.Context, name string, onReady func(), onChang
 				return
 			case <-t.C:
 				if checkMounted(job.MountPoint) == nil {
+					st.LastSuccess, st.LastFailure = e.now(), nil
+					if err := e.Store.Save(name, st); err != nil {
+						fmt.Fprintf(e.Out, "recording the mount: %v\n", err)
+					}
 					if onReady != nil {
 						onReady()
 					}
@@ -88,9 +95,9 @@ func (e *Engine) Mount(ctx context.Context, name string, onReady func(), onChang
 		}
 	}()
 
-	st.LastAttempt = e.now()
 	output, runErr := rclone.RunLog(runCtx, e.Rclone, args, env, e.Out, onRec)
 	close(exited)
+	<-watched
 	if ctx.Err() != nil {
 		return nil
 	}

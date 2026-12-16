@@ -12,6 +12,7 @@ func TestClassify(t *testing.T) {
 		{"windows permissions", "ERROR : a.txt: Failed to copy: failed to open source object: Access is denied.", KindPermissions, false},
 		{"unix permissions", "open /x: permission denied", KindPermissions, false},
 		{"auth", "ssh: handshake failed: ssh: unable to authenticate", KindAuth, false},
+		{"known_hosts", `couldn't parse known_hosts_file: knownhosts: /h/.ssh/known_hosts:25: ssh: unknown key algorithm: ssh-mldsa44-ed25519`, KindKnownHosts, false},
 		{"network", "dial tcp: i/o timeout", KindNetwork, false},
 		{"delete limit", "Safety abort: too many deletes (>5)", KindTooManyDel, true},
 		{"case clash", "files differ only by case", KindCaseClash, true},

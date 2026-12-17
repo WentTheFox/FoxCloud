@@ -220,7 +220,7 @@ function Update-Popup {
     $hdr.Controls.Add($col)
     New-Label 'FoxCloud' $fSmall $cDim 0 0 $col $cBg ($width - 48) | Out-Null
     New-Label $sum.Text $fTitle $cFg 0 0 $col $cBg ($width - 48) | Out-Null
-    # Free space on the server; left out when the server cannot say.
+    # Used space on the server; left out when the server cannot say.
     if ($view.running -and $script:usage -and $script:usage.text) {
         $uc = if ($script:usage.percent -ge 90) { $cWarn } else { $cDim }
         New-Label $script:usage.text $fSmall $uc 2 0 $col $cBg ($width - 48) | Out-Null

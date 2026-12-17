@@ -304,7 +304,7 @@ PlasmoidItem {
                     Layout.fillWidth: true
                     PlasmaComponents.Label { text: i18n("FoxCloud"); opacity: 0.7; font: Kirigami.Theme.smallFont }
                     PlasmaComponents.Label { text: root.stateText; font.bold: true; font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.2 }
-                    // Free space on the server; left out when the server cannot say.
+                    // Used space on the server; left out when the server cannot say.
                     PlasmaComponents.Label {
                         visible: root.view.running && !!root.usage
                         text: root.usage ? root.usage.text : ""

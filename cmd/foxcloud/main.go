@@ -372,7 +372,7 @@ func usageJSON(ctx context.Context, e *engine.Engine) error {
 		out.Error = err.Error()
 	} else {
 		out = doc{Total: u.Total, Used: u.Used, Free: u.Free, Percent: u.UsedPercent(),
-			Text: fmt.Sprintf("%s free of %s", formatBytes(u.Free), formatBytes(u.Total))}
+			Text: fmt.Sprintf("%s (%.0f%%) used of %s", formatBytes(u.Used), u.UsedPercent(), formatBytes(u.Total))}
 	}
 	return json.NewEncoder(os.Stdout).Encode(out)
 }

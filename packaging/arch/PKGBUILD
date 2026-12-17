@@ -1,0 +1,66 @@
+# Maintainer: WentTheFox <mail@went.tf>
+pkgname=foxcloud
+pkgver=1.0.1
+pkgrel=1
+pkgdesc='Encrypted file sync on top of rclone, with a background daemon, tray icon and Plasma widget'
+arch=('x86_64' 'aarch64')
+url='https://github.com/WentTheFox/FoxCloud'
+license=('MIT')
+depends=('rclone' 'openssh')
+makedepends=('go' 'git')
+optdepends=('plasma-workspace: the FoxCloud status widget for the Plasma system tray'
+            'kwallet: keyring that holds the encryption key (KDE)'
+            'gnome-keyring: keyring that holds the encryption key (GNOME and others)')
+# A git source rather than the release tarball: the widget's icons come from the
+# third_party/lucide submodule, which GitHub's archives leave out.
+source=("$pkgname::git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$pkgname"
+  git submodule init
+  git -c protocol.file.allow=always submodule update
+}
+
+build() {
+  cd "$pkgname"
+  export CGO_ENABLED=0
+  local ldflags="-s -w -X github.com/WentTheFox/FoxCloud/internal/version.Version=v$pkgver"
+  mkdir -p build
+  go build -trimpath -mod=readonly -ldflags "$ldflags" -o build/ ./cmd/foxcloud ./cmd/foxcloudd ./cmd/foxcloud-tray
+}
+
+check() {
+  cd "$pkgname"
+  go test ./...
+}
+
+package() {
+  cd "$pkgname"
+  install -Dm755 build/foxcloud build/foxcloudd build/foxcloud-tray -t "$pkgdir/usr/bin/"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 README.md config.example.toml -t "$pkgdir/usr/share/doc/$pkgname/"
+
+  # The daemon is a systemd user unit. The unit and the widget in the source
+  # tree point at ~/.local/bin, where install.sh puts the binaries.
+  install -Dm644 packaging/linux/foxcloudd.service "$pkgdir/usr/lib/systemd/user/foxcloudd.service"
+  sed -i 's|^ExecStart=.*|ExecStart=/usr/bin/foxcloudd|' "$pkgdir/usr/lib/systemd/user/foxcloudd.service"
+
+  # The tray icon starts with the session everywhere except Plasma, where the
+  # widget is the status icon and a second icon would be a duplicate.
+  install -Dm644 packaging/linux/foxcloud-tray.desktop "$pkgdir/etc/xdg/autostart/foxcloud-tray.desktop"
+  echo 'NotShowIn=KDE;' >> "$pkgdir/etc/xdg/autostart/foxcloud-tray.desktop"
+
+  # The Plasma widget, with the icons install.sh stages next to it.
+  local w="$pkgdir/usr/share/plasma/plasmoids/tf.went.foxcloud"
+  install -d "$w"
+  cp -r packaging/linux/plasmoid/tf.went.foxcloud/. "$w/"
+  sed -i 's|"\\"\$HOME/.local/bin/foxcloud\\""|"\\"/usr/bin/foxcloud\\""|' "$w/contents/ui/main.qml"
+  grep -q '/usr/bin/foxcloud' "$w/contents/ui/main.qml"
+  install -Dm644 internal/tray/icons/*.png -t "$w/contents/icons/"
+  install -d "$w/contents/icons/lucide"
+  while read -r name; do
+    [ -n "$name" ] && install -m644 "third_party/lucide/icons/$name.svg" "$w/contents/icons/lucide/"
+  done < packaging/linux/plasmoid/lucide-icons.txt
+  install -m644 third_party/lucide/LICENSE "$w/contents/icons/lucide/LICENSE"
+}

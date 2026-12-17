@@ -31,10 +31,29 @@ Server = https://pacman.went.tf/$repo/os/$arch
 ```sh
 curl -fsSL https://pacman.went.tf/wentthefox.gpg | sudo pacman-key --add -
 sudo pacman-key --lsign-key 1C498D6FBF17D4211AD71139AB760BC6CDE28BB2   # compare with the fingerprint in the pacman-repo README
-sudo pacman -Sy foxcloud                # CLI, daemon, tray and the systemd user unit (pulls in rclone and openssh)
+sudo pacman -Syu foxcloud               # CLI, daemon, tray and the systemd user unit (pulls in rclone and openssh)
 sudo pacman -S foxcloud-plasmoid        # optional: the Plasma 6 system tray widget
-systemctl --user enable --now foxcloudd
 ```
 
-Set `mode = "off"` under `[update]` in your config: pacman updates the binaries, and the built-in updater could not write to `/usr/bin` anyway.
+Then set it up, as your own user (not root), before starting the daemon:
+
+```sh
+mkdir -p ~/.config/foxcloud
+cp /usr/share/doc/foxcloud/config.example.toml ~/.config/foxcloud/config.toml   # edit the remote, path and jobs
+ssh foxbox true                         # connect once so the server's host key is recorded (use your ssh_host name)
+foxcloud secret generate                # the crypt master key, in the OS keyring (back it up: foxcloud secret show)
+systemctl --user enable --now foxcloudd
+foxcloud status                         # or click the tray icon / widget
+```
+
+- **Where the config is found:** `$FOXCLOUD_CONFIG`, else the `FOXCLOUD_CONFIG=` line in `~/.config/foxcloud/env`
+  (the file the systemd unit loads), else `~/.config/foxcloud/config.toml`.
+- **Plasma:** after installing `foxcloud-plasmoid`, add "FoxCloud" under System Tray settings > Entries (restart `plasmashell` if it is not listed).
+  The widget replaces the separate tray icon, which therefore starts at login everywhere except Plasma.
+- **Updates:** pacman updates the binaries; restart the daemon afterwards with `systemctl --user restart foxcloudd`.
+  Set `mode = "off"` under `[update]` in your config, because the built-in updater could not write to `/usr/bin` anyway.
+- **Logs:** `journalctl --user -u foxcloudd -f`.
+- **Removing it:** `systemctl --user disable --now foxcloudd`, then `sudo pacman -Rns foxcloud foxcloud-plasmoid`.
+  Your config, state and the keyring entry are left in place.
+
 The same package is also in the AUR (`packaging/arch/PKGBUILD`, built from source). Packaging notes for maintainers: [packaging/arch/README.md](packaging/arch/README.md).

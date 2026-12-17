@@ -56,4 +56,4 @@ foxcloud status                         # or click the tray icon / widget
 - **Removing it:** `systemctl --user disable --now foxcloudd`, then `sudo pacman -Rns foxcloud foxcloud-plasmoid`.
   Your config, state and the keyring entry are left in place.
 
-The same package is also in the AUR (`packaging/arch/PKGBUILD`, built from source). Packaging notes for maintainers: [packaging/arch/README.md](packaging/arch/README.md).
+A source-built `PKGBUILD` for the AUR is in `packaging/arch` (not published there yet: AUR registration is closed). Packaging notes for maintainers: [packaging/arch/README.md](packaging/arch/README.md).

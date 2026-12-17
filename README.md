@@ -31,10 +31,10 @@ Server = https://pacman.went.tf/$repo/os/$arch
 ```sh
 curl -fsSL https://pacman.went.tf/wentthefox.gpg | sudo pacman-key --add -
 sudo pacman-key --lsign-key 1C498D6FBF17D4211AD71139AB760BC6CDE28BB2   # compare with the fingerprint in the pacman-repo README
-sudo pacman -Sy foxcloud                # CLI, daemon, tray and the systemd user unit
+sudo pacman -Sy foxcloud                # CLI, daemon, tray and the systemd user unit (pulls in rclone and openssh)
 sudo pacman -S foxcloud-plasmoid        # optional: the Plasma 6 system tray widget
 systemctl --user enable --now foxcloudd
 ```
 
 Set `mode = "off"` under `[update]` in your config: pacman updates the binaries, and the built-in updater could not write to `/usr/bin` anyway.
-Packaging notes for maintainers: [packaging/arch/README.md](packaging/arch/README.md).
+The same package is also in the AUR (`packaging/arch/PKGBUILD`, built from source). Packaging notes for maintainers: [packaging/arch/README.md](packaging/arch/README.md).

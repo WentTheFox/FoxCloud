@@ -1,0 +1,19 @@
+pkgbase = foxcloud
+	pkgdesc = Encrypted file sync on top of rclone, with a background daemon, tray icon and Plasma widget
+	pkgver = 1.0.1
+	pkgrel = 1
+	url = https://github.com/WentTheFox/FoxCloud
+	arch = x86_64
+	arch = aarch64
+	license = MIT
+	makedepends = go
+	makedepends = git
+	depends = rclone
+	depends = openssh
+	optdepends = plasma-workspace: the FoxCloud status widget for the Plasma system tray
+	optdepends = kwallet: keyring that holds the encryption key (KDE)
+	optdepends = gnome-keyring: keyring that holds the encryption key (GNOME and others)
+	source = foxcloud::git+https://github.com/WentTheFox/FoxCloud.git#tag=v1.0.1
+	sha256sums = SKIP
+
+pkgname = foxcloud

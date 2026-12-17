@@ -3,6 +3,7 @@ pkgbase = foxcloud
 	pkgver = 1.0.1
 	pkgrel = 1
 	url = https://github.com/WentTheFox/FoxCloud
+	install = foxcloud.install
 	arch = x86_64
 	arch = aarch64
 	license = MIT
@@ -11,8 +12,12 @@ pkgbase = foxcloud
 	depends = rclone
 	depends = openssh
 	optdepends = plasma-workspace: the FoxCloud status widget for the Plasma system tray
+	optdepends = fuse3: mount jobs
+	optdepends = networkmanager: lets the daemon wait for the network before the first pass
 	optdepends = kwallet: keyring that holds the encryption key (KDE)
 	optdepends = gnome-keyring: keyring that holds the encryption key (GNOME and others)
+	options = !strip
+	options = !debug
 	source = foxcloud::git+https://github.com/WentTheFox/FoxCloud.git#tag=v1.0.1
 	sha256sums = SKIP
 

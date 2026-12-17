@@ -1,0 +1,9 @@
+post_install() {
+    cat <<'MSG'
+==> FoxCloud runs as a user service. Put your config at ~/.config/foxcloud/config.toml, then:
+      systemctl --user enable --now foxcloudd
+==> The package manager updates the binaries: set `mode = "off"` under [update] in your config so the built-in updater stays quiet
+    (it could not write to /usr/bin anyway).
+==> Plasma users: enable "FoxCloud" under System Tray settings > Entries.
+MSG
+}

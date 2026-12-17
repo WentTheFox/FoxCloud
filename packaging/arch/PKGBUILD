@@ -1,6 +1,6 @@
 # Maintainer: WentTheFox <mail@went.tf>
 pkgname=foxcloud
-pkgver=1.0.1
+pkgver=1.0.1 # x-release-please-version
 pkgrel=1
 pkgdesc='Encrypted file sync on top of rclone, with a background daemon, tray icon and Plasma widget'
 arch=('x86_64' 'aarch64')
@@ -9,8 +9,13 @@ license=('MIT')
 depends=('rclone' 'openssh')
 makedepends=('go' 'git')
 optdepends=('plasma-workspace: the FoxCloud status widget for the Plasma system tray'
+            'fuse3: mount jobs'
+            'networkmanager: lets the daemon wait for the network before the first pass'
             'kwallet: keyring that holds the encryption key (KDE)'
             'gnome-keyring: keyring that holds the encryption key (GNOME and others)')
+install=foxcloud.install
+# The binaries are stripped by the build flags (-s -w); makepkg's strip cannot handle a cross-built aarch64 binary and would add a foxcloud-debug package.
+options=('!strip' '!debug')
 # A git source rather than the release tarball: the widget's icons come from the
 # third_party/lucide submodule, which GitHub's archives leave out.
 source=("$pkgname::git+$url.git#tag=v$pkgver")
@@ -22,9 +27,16 @@ prepare() {
   git -c protocol.file.allow=always submodule update
 }
 
+# The package repository (WentTheFox/pacman-repo) builds the aarch64 package on an x86_64 machine: Go cross-compiles
+# the static binaries, so follow the target (CARCH) instead of the host.
+case "$CARCH" in
+  x86_64) _goarch=amd64 ;;
+  aarch64) _goarch=arm64 ;;
+esac
+
 build() {
   cd "$pkgname"
-  export CGO_ENABLED=0
+  export CGO_ENABLED=0 GOARCH="$_goarch"
   local ldflags="-s -w -X github.com/WentTheFox/FoxCloud/internal/version.Version=v$pkgver"
   mkdir -p build
   go build -trimpath -mod=readonly -ldflags "$ldflags" -o build/ ./cmd/foxcloud ./cmd/foxcloudd ./cmd/foxcloud-tray
@@ -32,6 +44,8 @@ build() {
 
 check() {
   cd "$pkgname"
+  # a cross-built binary cannot run here
+  [ "$_goarch" = "$(GOARCH= go env GOHOSTARCH)" ] || return 0
   go test ./...
 }
 

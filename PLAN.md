@@ -306,7 +306,7 @@ docs/               setup guides
     (`foxcloud update -rollback`).
   - Where a package manager is used (winget, Homebrew, pacman), let it
     update and skip the built-in updater. Done for Arch (2026-12-17): the `wentthefox` pacman repository carries `foxcloud` and `foxcloud-plasmoid`
-    (see `packaging/arch/README.md`; the AUR `PKGBUILD` builds from source, the repository package repackages the release); the post-install message tells users to set `[update] mode = "off"`. winget and Homebrew are still open.
+    (see `packaging/arch/README.md`: one PKGBUILD in this repository, built into the signed repository by WentTheFox/pacman-repo); the post-install message tells users to set `[update] mode = "off"`. winget and Homebrew are still open.
 
 - **Tray (built; on Plasma 6 it registers with the StatusNotifier and shows
   the offline state, the live states are untested).** On Plasma the widget is

@@ -125,7 +125,7 @@ PlasmoidItem {
 
     // The same summary the tray uses: trouble outranks activity, which outranks rest.
     readonly property string iconName: {
-        if (!view.running) return "offline"
+        if (!view.running) return view.starting ? "idle" : "offline"
         if (has("failed")) return "failed"
         if (has("paused")) return "paused"
         const up = has("uploading"), down = has("downloading")
@@ -235,7 +235,7 @@ PlasmoidItem {
 
     readonly property string stateText: {
         if (failed) return i18n("foxcloud is not installed")
-        if (!view.running) return i18n("Service not running")
+        if (!view.running) return view.starting ? i18n("Service starting…") : i18n("Service not running")
         switch (iconName) {
         case "failed": return i18n("Sync failed")
         case "paused": return i18n("Sync paused")
@@ -251,7 +251,7 @@ PlasmoidItem {
     // Only a failure or a pause makes the tray icon pulse: they need a person.
     readonly property bool needsAttention: iconName === "failed" || iconName === "paused"
     // A stopped service is shown steadily (amber icon), not animated.
-    readonly property bool offline: !view.running && !failed
+    readonly property bool offline: !view.running && !view.starting && !failed
     readonly property bool active: iconName === "syncing" || iconName === "uploading" || iconName === "downloading" || iconName === "checking"
 
     Plasmoid.icon: "folder-cloud"
@@ -322,7 +322,7 @@ PlasmoidItem {
                 Layout.fillWidth: true
             }
             PlasmaComponents.Label {
-                visible: !root.failed && !root.view.running
+                visible: !root.failed && !root.view.running && !root.view.starting
                 text: i18n("Start it with: systemctl --user start foxcloudd")
                 opacity: 0.7
                 wrapMode: Text.Wrap

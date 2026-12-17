@@ -134,6 +134,7 @@ function Get-Icon($name) {
 }
 # Mirrors tray.Model.Icon: trouble outranks activity, which outranks rest.
 function Get-Summary($view) {
+    if (-not $view.running -and $view.starting) { return @{ Icon = 'idle'; Text = 'Service starting…' } }
     if (-not $view.running) { return @{ Icon = 'offline'; Text = 'Service not running' } }
     $s = @($view.jobs | ForEach-Object { $_.state })
     $has = { param($n) $s -contains $n }
@@ -229,13 +230,13 @@ function Update-Popup {
     if ($view.update) {
         New-Label "Update available: $($view.update) (run foxcloud update)" $fSmall $cWarn 0 10 | Out-Null
     }
-    if (-not $view.running) {
+    if (-not $view.running -and -not $view.starting) {
         $b = New-Button 'Start service' 120 {
             Start-Process schtasks.exe -ArgumentList '/run', '/tn', '"FoxCloud daemon"' -WindowStyle Hidden
         }
         $b.Margin = New-Object Windows.Forms.Padding 0, 0, 0, 10
         $panel.Controls.Add($b)
-    } elseif (@($view.jobs).Count -gt 0) {
+    } elseif ($view.running -and @($view.jobs).Count -gt 0) {
         $b = New-Button 'Sync all now' 120 {
             foreach ($n in @($script:view.jobs | ForEach-Object { $_.job })) {
                 [Cli]::Run($form, $Bin, "sync-now `"$n`"", [Action[string, int]]{ param($o, $x) }) | Out-Null

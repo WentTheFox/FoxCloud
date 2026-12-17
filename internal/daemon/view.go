@@ -19,10 +19,13 @@ import (
 // without polling. It is what `foxcloud status-json` prints for the Plasma
 // widget.
 type View struct {
-	Running bool    `json:"running"`
-	Rev     string  `json:"rev"`
-	Update  string  `json:"update,omitempty"`
-	Jobs    []Event `json:"jobs"`
+	Running bool `json:"running"`
+	// Starting is set when the daemon is not listening yet but the service
+	// manager is bringing it up, so a client can say "starting" and not "dead".
+	Starting bool    `json:"starting,omitempty"`
+	Rev      string  `json:"rev"`
+	Update   string  `json:"update,omitempty"`
+	Jobs     []Event `json:"jobs"`
 }
 
 // OfflineRev is the Rev of a view with no daemon behind it.
@@ -57,7 +60,7 @@ func BuildView(events []Event) View {
 func CurrentView(path string) (View, error) {
 	resp, err := Do(path, Request{Cmd: "status"})
 	if errors.Is(err, ErrNotRunning) {
-		return OfflineView(), nil
+		return NotRunningView(), nil
 	}
 	if err != nil {
 		return View{}, err
@@ -121,10 +124,19 @@ func WaitView(ctx context.Context, path, known string) (View, error) {
 			return View{}, err
 		}
 		// The daemon is not running, or has just gone.
-		if known != OfflineRev {
-			return OfflineView(), nil
+		nr := NotRunningView()
+		if nr.Rev != known {
+			return nr, nil
 		}
-		if err := waitForSocket(ctx, w, path); err != nil {
+		// Wait for the socket. While the service is starting, look again
+		// once in a while in case it died on the way up.
+		wctx, stop := ctx, context.CancelFunc(func() {})
+		if nr.Starting {
+			wctx, stop = context.WithTimeout(ctx, startingRecheck)
+		}
+		err = waitForSocket(wctx, w, path)
+		stop()
+		if err != nil {
 			return View{}, err
 		}
 	}

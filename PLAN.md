@@ -304,8 +304,9 @@ docs/               setup guides
     restarted.
   - A crash loop after a bad auto-update is not detected; rollback is manual
     (`foxcloud update -rollback`).
-  - Where a package manager is used (winget, Homebrew, an AUR package), let it
-    update and skip the built-in updater.
+  - Where a package manager is used (winget, Homebrew, pacman), let it
+    update and skip the built-in updater. Done for Arch (2026-12-17): the `wentthefox` pacman repository carries `foxcloud` and `foxcloud-plasmoid`
+    (see `packaging/arch/README.md`); the post-install message tells users to set `[update] mode = "off"`. winget and Homebrew are still open.
 
 - **Tray (built; on Plasma 6 it registers with the StatusNotifier and shows
   the offline state, the live states are untested).** On Plasma the widget is

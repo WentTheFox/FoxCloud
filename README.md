@@ -15,3 +15,26 @@ encrypted tree on another machine, with no key; see
 The Plasma widget uses icons from [Lucide](https://lucide.dev) (ISC licence, see
 `third_party/lucide/LICENSE`); clone with `--recurse-submodules` or run
 `git submodule update --init`.
+
+## Install on Arch Linux
+
+Pre-built, signed packages for x86_64 and aarch64 come from the pacman repository `wentthefox`
+(<https://pacman.went.tf>, source and key in [WentTheFox/pacman-repo](https://github.com/WentTheFox/pacman-repo)):
+
+```ini
+# /etc/pacman.conf
+[wentthefox]
+SigLevel = Required DatabaseOptional
+Server = https://pacman.went.tf/$repo/os/$arch
+```
+
+```sh
+curl -fsSL https://pacman.went.tf/wentthefox.gpg | sudo pacman-key --add -
+sudo pacman-key --lsign-key 1C498D6FBF17D4211AD71139AB760BC6CDE28BB2   # compare with the fingerprint in the pacman-repo README
+sudo pacman -Sy foxcloud                # CLI, daemon, tray and the systemd user unit
+sudo pacman -S foxcloud-plasmoid        # optional: the Plasma 6 system tray widget
+systemctl --user enable --now foxcloudd
+```
+
+Set `mode = "off"` under `[update]` in your config: pacman updates the binaries, and the built-in updater could not write to `/usr/bin` anyway.
+Packaging notes for maintainers: [packaging/arch/README.md](packaging/arch/README.md).

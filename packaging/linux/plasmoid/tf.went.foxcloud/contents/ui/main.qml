@@ -30,8 +30,15 @@ PlasmoidItem {
     property var history: []
     readonly property string histCmd: cli + " history-json -n 60"
 
+    // What `foxcloud usage-json` prints: { total, used, free, percent, text } or { error }.
+    // The quota only moves when files do, so it is read when the widget loads and
+    // again whenever a pass ends.
+    property var usage: null
+    readonly property string usageCmd: cli + " usage-json"
+
     property int seq: 0
     function uniq(cmd) { return cmd + " # " + (++seq) }
+    function connectUsage() { exec.connectSource(uniq(usageCmd)) }
     function connectQuery() { exec.connectSource(uniq(queryCmd)) }
     function connectWait(rev) { exec.connectSource(uniq(waitCmd + rev)) }
     // Same idea for the history: it blocks on the history file until it changes.
@@ -51,6 +58,12 @@ PlasmoidItem {
                 Qt.callLater(function () { root.connectHistory(h.rev) })
                 return
             }
+            if (source.startsWith(root.usageCmd)) {
+                let u = null
+                try { u = JSON.parse(data.stdout) } catch (e) {}
+                root.usage = (u && !u.error) ? u : null
+                return
+            }
             const isStatus = source.startsWith(root.queryCmd)
             if (!isStatus) return   // actions (sync now, stop, resume): nothing to read back
             let v = null
@@ -63,7 +76,9 @@ PlasmoidItem {
                 return
             }
             root.failed = false
+            const wasBusy = root.anyRunning
             root.view = v
+            if (wasBusy && !root.anyRunning) root.connectUsage()
             Qt.callLater(function () { root.connectWait(v.rev) })
         }
     }
@@ -81,7 +96,7 @@ PlasmoidItem {
         onTriggered: root.connectHistory("")
     }
 
-    Component.onCompleted: { connectQuery(); connectHistory("") }
+    Component.onCompleted: { connectQuery(); connectHistory(""); connectUsage() }
 
     function act(verb, job) {
         // Job names come from the config; quote them for the shell.
@@ -289,6 +304,14 @@ PlasmoidItem {
                     Layout.fillWidth: true
                     PlasmaComponents.Label { text: i18n("FoxCloud"); opacity: 0.7; font: Kirigami.Theme.smallFont }
                     PlasmaComponents.Label { text: root.stateText; font.bold: true; font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.2 }
+                    // Free space on the server; left out when the server cannot say.
+                    PlasmaComponents.Label {
+                        visible: root.view.running && !!root.usage
+                        text: root.usage ? root.usage.text : ""
+                        font: Kirigami.Theme.smallFont
+                        opacity: root.usage && root.usage.percent >= 90 ? 1 : 0.7
+                        color: root.usage && root.usage.percent >= 90 ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor
+                    }
                 }
             }
 

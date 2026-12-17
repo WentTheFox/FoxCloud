@@ -32,6 +32,7 @@ commands:
   status [job]                    show last success, failures and pauses
   conflicts [list|diff|keep|clean] bisync conflict copies: list, compare, resolve (conflicts -h)
   usage                           show how full the remote storage is
+  usage-json                      the same as JSON, for the status popups
   check-names <job>               list names too long to upload once encrypted
   verify [-n 25] [-max-size 200M] <job>
                                   download a random sample, decrypt it and compare with the originals
@@ -127,6 +128,8 @@ func run() error {
 		return status(e, args)
 	case "usage":
 		return showUsage(ctx, e)
+	case "usage-json":
+		return usageJSON(ctx, e)
 	case "journal-check":
 		return journalCheck(ctx, e)
 	case "verify":
@@ -350,6 +353,28 @@ func showUsage(ctx context.Context, e *engine.Engine) error {
 		fmt.Printf("WARNING: the storage is %.0f%% full; uploads will start failing when it fills up.\n", pct)
 	}
 	return nil
+}
+
+// usageJSON prints the storage quota as one JSON document for the status
+// popups. A server that cannot say is a normal answer, not a failed command: it
+// comes back as {"error": ...} so the popup can just leave the figure out.
+func usageJSON(ctx context.Context, e *engine.Engine) error {
+	type doc struct {
+		Total   int64   `json:"total,omitempty"`
+		Used    int64   `json:"used,omitempty"`
+		Free    int64   `json:"free,omitempty"`
+		Percent float64 `json:"percent,omitempty"`
+		Text    string  `json:"text,omitempty"`
+		Error   string  `json:"error,omitempty"`
+	}
+	out := doc{}
+	if u, err := e.Usage(ctx); err != nil {
+		out.Error = err.Error()
+	} else {
+		out = doc{Total: u.Total, Used: u.Used, Free: u.Free, Percent: u.UsedPercent(),
+			Text: fmt.Sprintf("%s free of %s", formatBytes(u.Free), formatBytes(u.Total))}
+	}
+	return json.NewEncoder(os.Stdout).Encode(out)
 }
 
 func formatBytes(n int64) string {

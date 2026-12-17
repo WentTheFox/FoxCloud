@@ -187,6 +187,7 @@ $busy = 'uploading', 'downloading', 'syncing', 'checking'
 $script:view = $null
 $script:hist = @()
 $script:err = $null
+$script:usage = $null
 
 function Update-Popup {
     $panel.SuspendLayout()
@@ -219,6 +220,11 @@ function Update-Popup {
     $hdr.Controls.Add($col)
     New-Label 'FoxCloud' $fSmall $cDim 0 0 $col $cBg ($width - 48) | Out-Null
     New-Label $sum.Text $fTitle $cFg 0 0 $col $cBg ($width - 48) | Out-Null
+    # Free space on the server; left out when the server cannot say.
+    if ($view.running -and $script:usage -and $script:usage.text) {
+        $uc = if ($script:usage.percent -ge 90) { $cWarn } else { $cDim }
+        New-Label $script:usage.text $fSmall $uc 2 0 $col $cBg ($width - 48) | Out-Null
+    }
 
     if ($view.update) {
         New-Label "Update available: $($view.update) (run foxcloud update)" $fSmall $cWarn 0 10 | Out-Null
@@ -353,8 +359,22 @@ function Watch-Status([string]$rev) {
         if ($form.IsDisposed -or $script:closing) { return }
         try { $v = $out | ConvertFrom-Json } catch { $v = $null }
         if (-not $v) { $script:err = "status-json exited with $code"; Update-Popup; return }
+        # The quota only moves when files do, so ask again when a pass ends.
+        $wasBusy = $script:view -and (@($script:view.jobs | Where-Object { $_.state -in $busy }).Count -gt 0)
+        $nowBusy = @($v.jobs | Where-Object { $_.state -in $busy }).Count -gt 0
         $script:err = $null; $script:view = $v; Update-Popup
+        if ($wasBusy -and -not $nowBusy) { Get-Usage }
         Watch-Status $v.rev
+    })
+}
+function Get-Usage {
+    if ($script:procs.usage -and -not $script:procs.usage.HasExited) { return }
+    $script:procs.usage = [Cli]::Run($form, $Bin, 'usage-json', [Action[string, int]]{
+        param($out, $code)
+        if ($form.IsDisposed -or $script:closing) { return }
+        try { $u = $out | ConvertFrom-Json } catch { $u = $null }
+        $script:usage = if ($u -and -not $u.error) { $u } else { $null }
+        Update-Popup
     })
 }
 function Watch-History([string]$rev) {
@@ -381,5 +401,6 @@ $form.Add_Shown({ Move-ToCorner; $form.Opacity = 1; $form.Activate(); [Win]::Set
 
 Update-Popup
 Watch-Status ''
+Get-Usage
 Watch-History ''
 [Windows.Forms.Application]::Run($form)

@@ -4,8 +4,10 @@ Self-hosted, cross-platform file sync on top of [rclone](https://rclone.org).
 Files are encrypted on your machine (rclone crypt) and stored on any SFTP host,
 such as a Hetzner Storage Box, so the server only sees ciphertext.
 
-Status: planning. See [PLAN.md](PLAN.md) for the design and milestones and
-[config.example.toml](config.example.toml) for the draft config.
+Status: released (v1.0). Runs on Windows and Linux (daemon, tray icon, Plasma
+widget); installs for Arch come from a pacman repository (below). See
+[PLAN.md](PLAN.md) for the design, decisions and backlog and
+[config.example.toml](config.example.toml) for every config option.
 
 Roles per machine: `push` (authoritative desktop), `pull`, `bisync`, and
 `mount` (files on demand for laptops), and `mirror` (a second copy of the

@@ -1,0 +1,13 @@
+# Changelog
+
+## [1.1.0](https://github.com/WentTheFox/FoxCloud/compare/v1.0.1...v1.1.0) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** bump tools/genicons x/* modules past the Trivy findings ([0a951d2](https://github.com/WentTheFox/FoxCloud/commit/0a951d201042afd2a28bba20c4f6539276cd484c))
+
+
+### Miscellaneous Chores
+
+* release 1.1.0 ([abebcb9](https://github.com/WentTheFox/FoxCloud/commit/abebcb90e9462a3c1d4a844c072a7792b89a825a))

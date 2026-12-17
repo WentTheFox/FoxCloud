@@ -2,9 +2,13 @@ package engine
 
 import (
 	"crypto/sha256"
+	"debug/buildinfo"
 	"fmt"
+	"go/version"
 	"os"
 	"path/filepath"
+	"runtime/debug"
+	"strconv"
 	"strings"
 )
 
@@ -21,12 +25,54 @@ var goKeyTypes = map[string]bool{
 	"sk-ssh-ed25519@openssh.com":         true,
 }
 
+const keyTypeMLDSA44Ed25519 = "ssh-mldsa44-ed25519"
+
+// readableKeyTypes are the key types the given rclone binary can parse, going
+// by the Go and x/crypto versions it was built with. If those cannot be read,
+// only the types every build knows are allowed.
+func readableKeyTypes(rclone string) map[string]bool {
+	info, err := buildinfo.ReadFile(rclone)
+	if err != nil {
+		return goKeyTypes
+	}
+	return keyTypesFor(info)
+}
+
+func keyTypesFor(info *debug.BuildInfo) map[string]bool {
+	types := make(map[string]bool, len(goKeyTypes)+1)
+	for t := range goKeyTypes {
+		types[t] = true
+	}
+	// ML-DSA needs both: x/crypto 0.60 built with Go 1.26 still rejects it.
+	if version.Compare(info.GoVersion, "go1.27") < 0 {
+		return types
+	}
+	for _, dep := range info.Deps {
+		if dep.Path != "golang.org/x/crypto" {
+			continue
+		}
+		if dep.Replace != nil {
+			dep = dep.Replace
+		}
+		var major, minor int
+		parts := strings.SplitN(strings.TrimPrefix(dep.Version, "v"), ".", 3)
+		if len(parts) == 3 {
+			major, _ = strconv.Atoi(parts[0])
+			minor, _ = strconv.Atoi(parts[1])
+		}
+		if major > 0 || minor >= 60 {
+			types[keyTypeMLDSA44Ed25519] = true
+		}
+	}
+	return types
+}
+
 // usableKnownHosts returns a known_hosts file rclone can read. rclone rejects
 // the whole file over a single key type it does not know, and OpenSSH records
 // newer types by itself (ssh-mldsa44-ed25519, for one), for any host. When path
 // has such lines, a copy without them is written to dir and returned; otherwise
 // path itself is. The original is never modified.
-func usableKnownHosts(path, dir string) (string, error) {
+func usableKnownHosts(path, dir string, readable map[string]bool) (string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return "", fmt.Errorf("known_hosts file: %w", err)
@@ -39,7 +85,7 @@ func usableKnownHosts(path, dir string) (string, error) {
 		if len(f) > 0 && strings.HasPrefix(f[0], "@") {
 			typeAt = 2
 		}
-		if len(f) > typeAt && !strings.HasPrefix(f[0], "#") && !goKeyTypes[f[typeAt]] {
+		if len(f) > typeAt && !strings.HasPrefix(f[0], "#") && !readable[f[typeAt]] {
 			dropped = true
 			continue
 		}

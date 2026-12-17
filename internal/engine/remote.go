@@ -24,7 +24,7 @@ func (e *Engine) resolveRemote(ctx context.Context) (config.Remote, error) {
 	if err != nil {
 		return r, err
 	}
-	r.KnownHostsFile, err = usableKnownHosts(r.KnownHostsFile, e.Store.Dir)
+	r.KnownHostsFile, err = usableKnownHosts(r.KnownHostsFile, e.Store.Dir, readableKeyTypes(e.Rclone))
 	return r, err
 }
 

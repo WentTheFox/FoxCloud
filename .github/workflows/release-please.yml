@@ -1,0 +1,39 @@
+name: Release Please
+
+# Keeps a release pull request up to date from the conventional commits on
+# main (fix: -> patch, feat: -> minor, feat!: or a BREAKING CHANGE footer ->
+# major). Merging it tags the release and writes CHANGELOG.md; the release
+# workflow then builds, signs and attaches the binaries.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # the tag, the release and CHANGELOG.md
+      pull-requests: write   # the release pull request
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        id: rp
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  release:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+    secrets: inherit

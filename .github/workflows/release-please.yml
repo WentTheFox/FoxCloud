@@ -37,3 +37,20 @@ jobs:
     with:
       tag: ${{ needs.release-please.outputs.tag_name }}
     secrets: inherit
+
+  # Start the package build in WentTheFox/pacman-repo right away instead of waiting for its hourly check.
+  # PACMAN_REPO_TOKEN: a fine-grained token limited to that repository with "Actions: read and write".
+  publish-package:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.PACMAN_REPO_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::PACMAN_REPO_TOKEN is not set: pacman.went.tf picks the release up within the hour"
+          else
+            gh workflow run build.yml -R WentTheFox/pacman-repo
+          fi

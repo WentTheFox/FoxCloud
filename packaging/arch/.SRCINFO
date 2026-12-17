@@ -1,6 +1,6 @@
 pkgbase = foxcloud
 	pkgdesc = Encrypted file sync on top of rclone, with a background daemon, tray icon and Plasma widget
-	pkgver = 1.0.1
+	pkgver = 1.1.0
 	pkgrel = 1
 	url = https://github.com/WentTheFox/FoxCloud
 	install = foxcloud.install
@@ -18,7 +18,7 @@ pkgbase = foxcloud
 	optdepends = gnome-keyring: keyring that holds the encryption key (GNOME and others)
 	options = !strip
 	options = !debug
-	source = foxcloud::git+https://github.com/WentTheFox/FoxCloud.git#tag=v1.0.1
+	source = foxcloud::git+https://github.com/WentTheFox/FoxCloud.git#tag=v1.1.0
 	sha256sums = SKIP
 
 pkgname = foxcloud

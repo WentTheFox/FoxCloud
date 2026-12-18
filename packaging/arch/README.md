@@ -4,7 +4,7 @@
 
 - **The signed repository `wentthefox`** at <https://pacman.went.tf/wentthefox/os/$arch/> (x86_64 and aarch64), built by [WentTheFox/pacman-repo](https://github.com/WentTheFox/pacman-repo).
   It checks this repository's `vX.Y.Z` tags every hour, fetches this directory from the default branch, builds the package and publishes it. A release needs no extra step here,
-  and neither does a packaging fix: bump `pkgrel` in the `PKGBUILD` and push.
+  and neither does a packaging fix: push the change (the repository numbers `pkgrel` itself).
 - **The AUR** (not published yet): the same files.
 
 ## What the package installs
@@ -29,7 +29,7 @@
 
 ## Versions
 
-- `pkgver` is kept current by release-please (the `x-release-please-version` marker, `extra-files` in `release-please-config.json`). `pkgrel` stays 1 and is raised by hand only for a packaging-only fix; set it back to 1 when `pkgver` changes
-  (the repository does it itself for a build, and logs a warning if the file lags behind the tag). Until 1.1.0 the repository keeps serving `1.0.1-2`, an earlier binary repackaging
+- `pkgver` is kept current by release-please (the `x-release-please-version` marker, `extra-files` in `release-please-config.json`). The repository ignores the `pkgrel` written here: it uses 1 plus the number of commits since the release tag that changed the packaging,
+  so there is nothing to bump or reset. It also sets `pkgver` to the newest tag for a build, and logs a warning if the file lags behind. Until 1.1.0 the repository keeps serving `1.0.1-2`, an earlier binary repackaging
   of the release archives that this PKGBUILD replaced.
 - After a change to the PKGBUILD that touches dependencies, `source`, `options` or the install file, regenerate `.SRCINFO` with `makepkg --printsrcinfo > .SRCINFO` (an Arch machine or container).

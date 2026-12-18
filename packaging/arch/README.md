@@ -25,6 +25,8 @@
 - **It follows the target architecture.** The repository builds the aarch64 package on an x86_64 machine, so `build()` maps `CARCH` to `GOARCH` and `check()` only runs the tests for a native build.
   A package built for the wrong architecture would look fine to pacman, so keep this when editing the PKGBUILD. `options=('!strip' '!debug')`: the flags `-s -w` strip the binaries,
   and makepkg's own strip cannot handle a foreign binary (and would add a `foxcloud-debug` package).
+- **Keep `replaces` and `conflicts` for `foxcloud-plasmoid`.** The widget was once a split package pinned to `foxcloud=1.0.1`; without these lines, upgrading a machine that still has it fails.
+  The same applies to any future merge or rename of a package (see "Removing, merging or renaming a package" in pacman-repo's README).
 - File names used in `package()`: `packaging/linux/{foxcloudd.service,foxcloud-tray.desktop,plasmoid/...}`, `internal/tray/icons/*.png`, `third_party/lucide/`.
 
 ## Versions

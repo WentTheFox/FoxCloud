@@ -1,12 +1,15 @@
 # Maintainer: WentTheFox <mail@went.tf>
 pkgname=foxcloud
 pkgver=1.1.0 # x-release-please-version
-pkgrel=1
+pkgrel=2
 pkgdesc='Encrypted file sync on top of rclone, with a background daemon, tray icon and Plasma widget'
 arch=('x86_64' 'aarch64')
 url='https://github.com/WentTheFox/FoxCloud'
 license=('MIT')
 depends=('rclone' 'openssh')
+# the widget used to be a split package of its own, which pinned the old foxcloud version
+replaces=('foxcloud-plasmoid')
+conflicts=('foxcloud-plasmoid')
 makedepends=('go' 'git')
 optdepends=('plasma-workspace: the FoxCloud status widget for the Plasma system tray'
             'fuse3: mount jobs'

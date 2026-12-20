@@ -111,7 +111,9 @@ Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
 # The tray starts with the user's session through the Run key (no admin needed).
 $installedTray = Join-Path $InstallDir 'foxcloud-tray.exe'
 if (Test-Path $installedTray) {
-    Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'FoxCloud tray' -Value "`"$installedTray`""
+    $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    if (-not (Test-Path $runKey)) { New-Item -Path $runKey -Force | Out-Null }
+    Set-ItemProperty $runKey -Name 'FoxCloud tray' -Value "`"$installedTray`""
 }
 
 Write-Host "installed to $InstallDir"

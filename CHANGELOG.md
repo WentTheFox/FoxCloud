@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.4](https://github.com/WentTheFox/FoxCloud/compare/v1.1.3...v1.1.4) (2026-12-20)
+
+
+### Bug Fixes
+
+* **history:** label downloads during a bisync resync as received ([d5a442f](https://github.com/WentTheFox/FoxCloud/commit/d5a442f300fd2407b911b2013298d650c3ca51f1))
+* **ui:** offer check-names for encrypted names that are too long ([1352536](https://github.com/WentTheFox/FoxCloud/commit/1352536215510cf673b656598f0cd26bb74d039d))
+
 ## [1.1.3](https://github.com/WentTheFox/FoxCloud/compare/v1.1.2...v1.1.3) (2026-12-20)
 
 

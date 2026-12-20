@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.3](https://github.com/WentTheFox/FoxCloud/compare/v1.1.2...v1.1.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* **packaging:** create the Run key when registering the FoxCloud tray ([8cc51d0](https://github.com/WentTheFox/FoxCloud/commit/8cc51d0bb3af26c55a6b00e695e0665a6781d14d))
+
 ## [1.1.2](https://github.com/WentTheFox/FoxCloud/compare/v1.1.1...v1.1.2) (2026-12-20)
 
 

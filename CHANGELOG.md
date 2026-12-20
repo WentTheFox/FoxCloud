@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/WentTheFox/FoxCloud/compare/v1.1.1...v1.1.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **packaging:** build signed Windows installers and publish to winget ([c4101f6](https://github.com/WentTheFox/FoxCloud/commit/c4101f65d512cce01cfe1baa13dff461b784fd16))
+
 ## [1.1.1](https://github.com/WentTheFox/FoxCloud/compare/v1.1.0...v1.1.1) (2026-12-20)
 
 

@@ -72,7 +72,9 @@ jobs:
             }
             Copy-Item README.md, LICENSE, config.example.toml $out
             if ($t.os -eq 'windows') {
-              Copy-Item packaging/windows/install.ps1, packaging/windows/foxcloud-codesign.cer $out
+              New-Item -ItemType Directory "$out/icons" | Out-Null
+              Copy-Item internal/tray/icons/*.png "$out/icons"
+              Copy-Item packaging/windows/install.ps1, packaging/windows/foxcloud-popup.ps1, packaging/windows/foxcloud-codesign.cer $out
             } elseif ($t.os -eq 'linux') {
               Copy-Item packaging/linux/foxcloudd.service, packaging/linux/foxcloud-tray.desktop, packaging/linux/install.sh $out
               Copy-Item packaging/linux/plasmoid "$out/plasmoid" -Recurse
@@ -108,6 +110,49 @@ jobs:
             }
           } finally { Remove-Item -Force $pfx }
 
+      - name: Build Windows installers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:TAG.TrimStart('v')
+          $url = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe'
+          $sha = '9C73C3BAE7ED48D44112A0F48E66742C00090BDB5BEF71D9D3C056C66E97B732'
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.3.exe'
+          Invoke-WebRequest -Uri $url -OutFile $setup
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne $sha) { throw 'Inno Setup hash mismatch' }
+          $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Inno Setup installation failed: $($p.ExitCode)" }
+          $iscc = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw 'ISCC.exe not found after installing Inno Setup' }
+          $script = (Resolve-Path 'packaging/windows/foxcloud.iss').Path
+          & $iscc /Q "/DAppVersion=$version" "/DBinDir=dist\foxcloud-$env:TAG-windows-amd64" "/DWinArch=amd64" "/DArchAllowed=x64compatible" $script
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed for amd64 ($LASTEXITCODE)" }
+          & $iscc /Q "/DAppVersion=$version" "/DBinDir=dist\foxcloud-$env:TAG-windows-arm64" "/DWinArch=arm64" "/DArchAllowed=arm64" $script
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed for arm64 ($LASTEXITCODE)" }
+
+      - name: Sign Windows installers
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'sign.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          try {
+            $pw = ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force
+            $cert = Get-PfxCertificate -FilePath $pfx -Password $pw
+            Get-ChildItem dist -Filter '*-setup.exe' | ForEach-Object {
+              $r = Set-AuthenticodeSignature -FilePath $_.FullName -Certificate $cert `
+                -HashAlgorithm SHA256 -TimestampServer http://timestamp.digicert.com
+              if (-not $r.SignerCertificate) { throw "signing failed for $($_.Name): $($r.StatusMessage)" }
+              Write-Host "signed $($_.Name)"
+            }
+          } finally { Remove-Item -Force $pfx }
+
       - name: Package
         shell: pwsh
         run: |
@@ -116,7 +161,7 @@ jobs:
             if ($d.Name -like '*-windows-*') { Compress-Archive -Path $d.FullName -DestinationPath "$($d.Name).zip" }
             else { tar -czf "$($d.Name).tar.gz" $d.Name }
           }
-          Get-ChildItem *.zip, *.tar.gz | ForEach-Object {
+          Get-ChildItem *.zip, *.tar.gz, *-setup.exe | ForEach-Object {
             "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Set-Content -Encoding ascii checksums.txt
 
@@ -125,9 +170,49 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = (Get-ChildItem dist/*.zip, dist/*.tar.gz, dist/checksums.txt).FullName
-          # release-please has already created the release, with its changelog as
-          # the notes: attach the files. A tag pushed by hand has no release yet.
+          $files = (Get-ChildItem dist/*.zip, dist/*.tar.gz, dist/*-setup.exe, dist/checksums.txt).FullName
+          # release-please creates a draft release (force-tag-creation) so the
+          # assets can be uploaded before publishing: immutable published
+          # releases reject uploads. A tag pushed by hand has no release yet.
           gh release view $env:TAG *> $null
-          if ($LASTEXITCODE -eq 0) { gh release upload $env:TAG $files --clobber }
-          else { gh release create $env:TAG --generate-notes $files }
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:TAG --draft --title $env:TAG --generate-notes
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          gh release upload $env:TAG $files
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit $env:TAG --draft=false --latest
+
+  # Update the winget manifest in microsoft/winget-pkgs (WentTheFox.FoxCloud).
+  # WINGET_TOKEN: a classic PAT with the "public_repo" scope (wingetcreate does
+  # not support fine-grained tokens). Without it the release is still published.
+  winget:
+    name: Update winget package
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - name: Update the winget manifest
+        shell: pwsh
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) {
+            Write-Output '::notice::WINGET_TOKEN is not set: skipping the winget update'
+            exit 0
+          }
+          $version = $env:TAG -replace '^v', ''
+          $base = "https://github.com/${{ github.repository }}/releases/download/$env:TAG"
+          $urls = @(
+            "$base/foxcloud-$version-windows-amd64-setup.exe|x64",
+            "$base/foxcloud-$version-windows-arm64-setup.exe|arm64"
+          )
+          curl.exe -fsSLJO https://aka.ms/wingetcreate/latest
+          .\wingetcreate.exe update WentTheFox.FoxCloud `
+            --version $version `
+            --release-notes-url "https://github.com/${{ github.repository }}/releases/tag/$env:TAG" `
+            --urls $urls `
+            --submit

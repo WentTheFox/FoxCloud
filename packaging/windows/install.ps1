@@ -92,7 +92,9 @@ foreach ($f in 'foxcloud.exe', 'foxcloudd.exe', 'foxcloud-tray.exe') {
 Copy-Item (Join-Path $PSScriptRoot 'foxcloud-popup.ps1') $InstallDir -Force
 $iconDir = Join-Path $InstallDir 'icons'
 New-Item -ItemType Directory -Force $iconDir | Out-Null
-Copy-Item (Join-Path $root 'internal/tray/icons/*.png') $iconDir -Force
+$iconSource = Join-Path $PSScriptRoot 'icons'
+if (-not (Test-Path $iconSource)) { $iconSource = Join-Path $root 'internal/tray/icons' }
+Copy-Item (Join-Path $iconSource '*.png') $iconDir -Force
 
 $exe = Join-Path $InstallDir 'foxcloudd.exe'
 $action = New-ScheduledTaskAction -Execute $exe -Argument "-logfile `"$logFile`""

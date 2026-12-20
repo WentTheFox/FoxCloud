@@ -6,6 +6,8 @@
   "packages": {
     ".": {
       "changelog-path": "CHANGELOG.md",
+      "draft": true,
+      "force-tag-creation": true,
       "extra-files": ["packaging/arch/PKGBUILD"]
     }
   }

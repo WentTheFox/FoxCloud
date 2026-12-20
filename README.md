@@ -18,6 +18,16 @@ The Plasma widget uses icons from [Lucide](https://lucide.dev) (ISC licence, see
 `third_party/lucide/LICENSE`); clone with `--recurse-submodules` or run
 `git submodule update --init`.
 
+## Install on Windows
+
+Windows installers for amd64 and arm64 are attached to each [release](https://github.com/WentTheFox/FoxCloud/releases), and the package is in winget:
+
+```powershell
+winget install WentTheFox.FoxCloud
+```
+
+The installer is per user (no admin prompt): it puts the binaries in `%LOCALAPPDATA%\FoxCloud\bin`, registers the daemon task at logon and the tray icon, and can be removed from Apps & features or with `winget uninstall WentTheFox.FoxCloud`. State, config and logs are kept on uninstall. `rclone` and `ssh` must be on `PATH` (for example `winget install Rclone.Rclone` and the Windows OpenSSH Client optional feature).
+
 ## Install on Arch Linux
 
 Pre-built, signed packages for x86_64 and aarch64 come from the pacman repository `wentthefox`

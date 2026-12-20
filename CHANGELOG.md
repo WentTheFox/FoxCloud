@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/WentTheFox/FoxCloud/compare/v1.1.0...v1.1.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **engine:** resync bisync automatically when it loses its baseline ([55dbf78](https://github.com/WentTheFox/FoxCloud/commit/55dbf78e8dd010b75326305aff23e5912ad127bc))
+
 ## [1.1.0](https://github.com/WentTheFox/FoxCloud/compare/v1.0.1...v1.1.0) (2026-12-17)
 
 

@@ -107,20 +107,11 @@ func (e *Engine) Run(ctx context.Context, name string, opts RunOptions) error {
 	if err != nil {
 		return err
 	}
+	// resync is set when bisync has no usable baseline: its first run, or
+	// after a resume that asked for a new one. A bisync pass that loses its
+	// baseline later gets one immediate --resync retry below.
 	resync := job.Role == config.RoleBisync && !st.Resynced
-	if resync {
-		fmt.Fprintln(e.Out, "first bisync run: establishing baseline with --resync (newer wins)")
-		if opts.OnResync != nil {
-			opts.OnResync()
-		}
-	}
-	args, err := rclone.Args(job, rclone.Options{
-		DryRun: opts.DryRun, Force: opts.Force, Resync: resync, Now: e.now(),
-		JSONLog: !opts.DryRun && (opts.OnDirection != nil || opts.OnFile != nil),
-	})
-	if err != nil {
-		return err
-	}
+	firstRun := resync
 
 	if !mirror {
 		e.warnLongNames(ctx, job)
@@ -171,36 +162,66 @@ func (e *Engine) Run(ctx context.Context, name string, opts RunOptions) error {
 		planned = &rclone.DeleteLister{}
 		out = io.MultiWriter(e.Out, planned)
 	}
-	output, runErr := rclone.RunLog(ctx, e.Rclone, args, env, out, onRec)
-	if opts.DryRun {
-		if runErr == nil {
-			if opts.OnPlan != nil {
-				opts.OnPlan(planned.Paths())
+	attemptedResync := resync
+	for {
+		if resync {
+			if firstRun {
+				fmt.Fprintln(e.Out, "first bisync run: establishing baseline with --resync (newer wins)")
 			} else {
-				planned.Report(e.Out)
+				fmt.Fprintln(e.Out, "bisync lost its previous state: rebuilding its baseline with --resync (newer wins)")
+			}
+			if opts.OnResync != nil {
+				opts.OnResync()
 			}
 		}
-		return runErr // a dry run must not change the recorded state
-	}
-	if runErr == nil {
-		st.LastSuccess, st.LastFailure, st.Paused = e.now(), nil, nil
-		st.Resynced = st.Resynced || job.Role == config.RoleBisync
-		return e.Store.Save(name, st)
-	}
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
+		args, err := rclone.Args(job, rclone.Options{
+			DryRun: opts.DryRun, Force: opts.Force, Resync: resync, Now: e.now(),
+			JSONLog: !opts.DryRun && (opts.OnDirection != nil || opts.OnFile != nil),
+		})
+		if err != nil {
+			return err
+		}
+		output, runErr := rclone.RunLog(ctx, e.Rclone, args, env, out, onRec)
+		if opts.DryRun {
+			if runErr == nil {
+				if opts.OnPlan != nil {
+					opts.OnPlan(planned.Paths())
+				} else {
+					planned.Report(e.Out)
+				}
+			}
+			return runErr // a dry run must not change the recorded state
+		}
+		if runErr == nil {
+			st.LastSuccess, st.LastFailure, st.Paused = e.now(), nil, nil
+			st.Resynced = st.Resynced || job.Role == config.RoleBisync
+			return e.Store.Save(name, st)
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 
-	f := classify.Classify(output)
-	rec := &state.Failure{Kind: string(f.Kind), Message: f.Message, At: e.now()}
-	st.LastFailure = rec
-	if f.Pause {
-		st.Paused = rec
+		f := classify.Classify(output)
+		if f.Kind == classify.KindNeedsResync && job.Role == config.RoleBisync && !attemptedResync {
+			// Bisync lost its listings: rebuild the baseline with --resync
+			// straight away instead of failing every later pass the same way.
+			st.Resynced = false
+			if err := e.Store.Save(name, st); err != nil {
+				return errors.Join(&SyncError{f}, err)
+			}
+			resync, firstRun, attemptedResync = true, false, true
+			continue
+		}
+		rec := &state.Failure{Kind: string(f.Kind), Message: f.Message, At: e.now()}
+		st.LastFailure = rec
+		if f.Pause {
+			st.Paused = rec
+		}
+		if err := e.Store.Save(name, st); err != nil {
+			return errors.Join(&SyncError{f}, err)
+		}
+		return &SyncError{f}
 	}
-	if err := e.Store.Save(name, st); err != nil {
-		return errors.Join(&SyncError{f}, err)
-	}
-	return &SyncError{f}
 }
 
 // Usage reports how full the remote storage is.

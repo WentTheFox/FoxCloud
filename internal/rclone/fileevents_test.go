@@ -55,6 +55,8 @@ func TestBackupDirMakesAReplacementAModificationAndADeletionADelete(t *testing.T
 }
 
 // bisync announces which side each batch goes to; deletes follow the batch.
+// A full --resync announces it with "Resync is copying files to" instead, and
+// those copies must be attributed to the announced direction too.
 func TestBisyncFollowsItsAnnouncedDirection(t *testing.T) {
 	got := feed(NewFileTracker(Upload),
 		[3]string{"info", "", "- Path2    Do queued copies to                - Path1"},
@@ -62,11 +64,19 @@ func TestBisyncFollowsItsAnnouncedDirection(t *testing.T) {
 		[3]string{"info", "", "- Path1    Do queued copies to                - Path2"},
 		[3]string{"info", "L2.txt", "Copied (new)"},
 		[3]string{"info", "L.txt", "Deleted"},
+		[3]string{"info", "", "- Path2    Resync is copying files to         - Path1"},
+		[3]string{"info", "R2.txt", "Copied (replaced existing)"},
+		[3]string{"info", "", "- Path1    Resync is copying files to         - Path2"},
+		[3]string{"info", "L3.txt", "Copied (new)"},
+		[3]string{"info", "newdir", "Made directory with metadata (mtime=2026-12-20T17:23:18+01:00)"},
 	)
 	want := []FileEvent{
 		{FileDeleted, "R.txt", false, Upload},
 		{FileNew, "L2.txt", false, Download},
 		{FileDeleted, "L.txt", false, Download},
+		{FileModified, "R2.txt", false, Upload},
+		{FileNew, "L3.txt", false, Download},
+		{FileFolder, "newdir", true, Download},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v\nwant %+v", got, want)

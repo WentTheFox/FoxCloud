@@ -24,8 +24,10 @@ const (
 
 var (
 	ansi = regexp.MustCompile(`\x1b\[[0-9;]*m`)
-	// bisync announces each batch as "- Path2    Do queued copies to    - Path1".
-	queued = regexp.MustCompile(`Do queued copies to\s*-?\s*(Path[12])\s*$`)
+	// bisync announces each batch with its destination: "- Path2    Do queued
+	// copies to    - Path1" while syncing normally, and "- Path2    Resync is
+	// copying files to    - Path1" during a full --resync.
+	queued = regexp.MustCompile(`(?:Do queued copies to|Resync is copying files to)\s*-?\s*(Path[12])\s*$`)
 )
 
 // BisyncDirection reports the direction a bisync log message announces, if it

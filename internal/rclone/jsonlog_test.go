@@ -14,6 +14,8 @@ func TestBisyncDirection(t *testing.T) {
 	}{
 		{"- \x1b[34mPath2\x1b[0m    \x1b[35mDo queued copies to\x1b[0m                - \x1b[36mPath1\x1b[0m", Upload, true},
 		{"- Path1    Do queued copies to                - Path2", Download, true},
+		{"- Path2    Resync is copying files to         - Path1", Upload, true},
+		{"- \x1b[34mPath1\x1b[0m    \x1b[35mResync is copying files to\x1b[0m         - \x1b[36mPath2\x1b[0m", Download, true},
 		{"- Path1    Queue copy to Path2       - file", "", false},
 		{"Copied (new)", "", false},
 	}

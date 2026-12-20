@@ -23,3 +23,62 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test ./...
+
+  windows-installer:
+    name: Verify Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build Windows payload and installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '0.0.0'
+          $env:GOOS = 'windows'
+          $env:GOARCH = 'amd64'
+          $out = "dist\foxcloud-$version-windows-amd64"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $ldflags = "-s -w -X github.com/WentTheFox/FoxCloud/internal/version.Version=$version"
+          go build -trimpath -ldflags $ldflags -o "$out\foxcloud.exe" ./cmd/foxcloud
+          if ($LASTEXITCODE -ne 0) { throw "go build foxcloud failed ($LASTEXITCODE)" }
+          go build -trimpath -ldflags "$ldflags -H=windowsgui" -o "$out\foxcloudd.exe" ./cmd/foxcloudd
+          if ($LASTEXITCODE -ne 0) { throw "go build foxcloudd failed ($LASTEXITCODE)" }
+          go build -trimpath -ldflags "$ldflags -H=windowsgui" -o "$out\foxcloud-tray.exe" ./cmd/foxcloud-tray
+          if ($LASTEXITCODE -ne 0) { throw "go build foxcloud-tray failed ($LASTEXITCODE)" }
+          Copy-Item README.md, LICENSE, config.example.toml $out
+          New-Item -ItemType Directory "$out\icons" | Out-Null
+          Copy-Item internal/tray/icons/*.png "$out\icons"
+          Copy-Item packaging/windows/install.ps1, packaging/windows/foxcloud-popup.ps1, packaging/windows/foxcloud-codesign.cer $out
+
+          $url = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe'
+          $sha = '9C73C3BAE7ED48D44112A0F48E66742C00090BDB5BEF71D9D3C056C66E97B732'
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.3.exe'
+          Invoke-WebRequest -Uri $url -OutFile $setup
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne $sha) { throw 'Inno Setup hash mismatch' }
+          $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Inno Setup installation failed: $($p.ExitCode)" }
+          $iscc = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw 'ISCC.exe not found after installing Inno Setup' }
+          $script = (Resolve-Path 'packaging/windows/foxcloud.iss').Path
+          & $iscc /Q "/DAppVersion=$version" "/DBinDir=$out" '/DWinArch=amd64' '/DArchAllowed=x64compatible' $script
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
+
+      - name: Verify Windows installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          .\packaging\windows\verify-installer.ps1 `
+            -Installer 'dist\foxcloud-0.0.0-windows-amd64-setup.exe' `
+            -Version '0.0.0' `
+            -PayloadDir 'dist\foxcloud-0.0.0-windows-amd64'

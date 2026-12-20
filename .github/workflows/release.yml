@@ -153,6 +153,18 @@ jobs:
             }
           } finally { Remove-Item -Force $pfx }
 
+      - name: Verify Windows installer
+        shell: pwsh
+        env:
+          TAG: ${{ env.TAG }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:TAG -replace '^v', ''
+          .\packaging\windows\verify-installer.ps1 `
+            -Installer "dist\foxcloud-$version-windows-amd64-setup.exe" `
+            -Version $version `
+            -PayloadDir "dist\foxcloud-$env:TAG-windows-amd64"
+
       - name: Package
         shell: pwsh
         run: |

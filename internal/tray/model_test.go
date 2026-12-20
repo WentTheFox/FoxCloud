@@ -80,6 +80,10 @@ func TestDescribeWaitingAndFailures(t *testing.T) {
 	if got := JobLine(f); got != "a: failed: network down" {
 		t.Errorf("failed line = %q", got)
 	}
+	names := daemon.Event{Job: "a", State: daemon.StateFailed, Kind: "name-too-long", Message: "too long"}
+	if got := JobLine(names); !strings.Contains(got, "click to list the names") {
+		t.Errorf("name-too-long line = %q, should offer the list", got)
+	}
 }
 
 func TestMountedShowsAsSynced(t *testing.T) {

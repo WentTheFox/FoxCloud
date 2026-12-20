@@ -483,8 +483,12 @@ func (d *Daemon) pass(parent context.Context, j config.Job) {
 		d.emit(Event{Job: j.Name, State: StateIdle, Message: "stopped"})
 	case errors.Is(err, engine.ErrPaused):
 		d.emit(Event{Job: j.Name, State: StatePaused, Message: err.Error(), Kind: pausedKind(err)})
-	case errors.As(err, &se) && se.Pause:
-		d.emit(Event{Job: j.Name, State: StatePaused, Message: se.Message, Kind: string(se.Kind)})
+	case errors.As(err, &se):
+		state := StateFailed
+		if se.Pause {
+			state = StatePaused
+		}
+		d.emit(Event{Job: j.Name, State: state, Message: se.Message, Kind: string(se.Kind)})
 	default:
 		d.emit(Event{Job: j.Name, State: StateFailed, Message: err.Error()})
 	}

@@ -174,10 +174,12 @@ func TestFailureStates(t *testing.T) {
 		err  error
 		want State
 		msg  string
+		kind string
 	}{
-		"plain failure":  {&engine.SyncError{Failure: classify.Failure{Message: "disk on fire"}}, StateFailed, "disk on fire"},
-		"pausing error":  {&engine.SyncError{Failure: classify.Failure{Message: "too many", Pause: true}}, StatePaused, "too many"},
-		"already paused": {fmt.Errorf("%w: look first", engine.ErrPaused), StatePaused, ""},
+		"plain failure":      {&engine.SyncError{Failure: classify.Failure{Message: "disk on fire"}}, StateFailed, "disk on fire", ""},
+		"classified failure": {&engine.SyncError{Failure: classify.Failure{Kind: classify.KindNameTooLong, Message: "names too long"}}, StateFailed, "names too long", string(classify.KindNameTooLong)},
+		"pausing error":      {&engine.SyncError{Failure: classify.Failure{Kind: classify.KindTooManyDel, Message: "too many", Pause: true}}, StatePaused, "too many", string(classify.KindTooManyDel)},
+		"already paused":     {fmt.Errorf("%w: look first", engine.ErrPaused), StatePaused, "", ""},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -186,6 +188,9 @@ func TestFailureStates(t *testing.T) {
 			ev := await(tt.want)
 			if tt.msg != "" && ev.Message != tt.msg {
 				t.Errorf("message = %q, want %q", ev.Message, tt.msg)
+			}
+			if ev.Kind != tt.kind {
+				t.Errorf("kind = %q, want %q", ev.Kind, tt.kind)
 			}
 		})
 	}

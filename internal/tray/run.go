@@ -38,6 +38,7 @@ func Run(ctx context.Context, sock string, theme Theme, followTheme bool, logf f
 		slotJob    [maxJobSlots]string
 		slotPaused [maxJobSlots]bool
 		slotReview [maxJobSlots]bool // paused for deleting too much: review before resuming
+		slotNames  [maxJobSlots]bool // failed on over-long names: list them in a terminal
 		offline    *systray.MenuItem
 		syncAll    *systray.MenuItem
 		updItem    *systray.MenuItem
@@ -67,12 +68,14 @@ func Run(ctx context.Context, sock string, theme Theme, followTheme bool, logf f
 				slotJob[i] = jobs[i].Job
 				slotPaused[i] = jobs[i].State == daemon.StatePaused
 				slotReview[i] = slotPaused[i] && jobs[i].Kind == string(classify.KindTooManyDel)
+				slotNames[i] = jobs[i].State == daemon.StateFailed && jobs[i].Kind == string(classify.KindNameTooLong)
 				it.SetTitle(JobLine(jobs[i]))
 				it.Show()
 			} else {
 				slotJob[i] = ""
 				slotPaused[i] = false
 				slotReview[i] = false
+				slotNames[i] = false
 				it.Hide()
 			}
 		}
@@ -128,7 +131,7 @@ func Run(ctx context.Context, sock string, theme Theme, followTheme bool, logf f
 					select {
 					case <-it.ClickedCh:
 						mu.Lock()
-						job, paused, review := slotJob[i], slotPaused[i], slotReview[i]
+						job, paused, review, names := slotJob[i], slotPaused[i], slotReview[i], slotNames[i]
 						mu.Unlock()
 						if job == "" {
 							continue
@@ -138,6 +141,13 @@ func Run(ctx context.Context, sock string, theme Theme, followTheme bool, logf f
 						if review {
 							if err := openReview(job); err != nil {
 								logf("review %s: %v", job, err)
+							}
+							continue
+						}
+						// Over-long encrypted names: show which files need shortening.
+						if names {
+							if err := openCheckNames(job); err != nil {
+								logf("check-names %s: %v", job, err)
 							}
 							continue
 						}
@@ -284,25 +294,38 @@ func runUpdate() (string, error) {
 // openReview opens `foxcloud review <job>` in a terminal window of its own: it
 // lists the files a paused job would delete and asks before going ahead.
 func openReview(job string) error {
+	return openCLI("FoxCloud review", "review", job)
+}
+
+// openCheckNames opens `foxcloud check-names <job>` in its own terminal: it
+// lists the files whose encrypted names are too long to upload.
+func openCheckNames(job string) error {
+	return openCLI("FoxCloud check-names", "check-names", job)
+}
+
+// openCLI runs foxcloud with args in a terminal of its own, so an interactive
+// command has somewhere to print and read.
+func openCLI(title string, args ...string) error {
 	bin := foxcloudBin()
 	if runtime.GOOS == "windows" {
 		// Run it from its own folder by bare name: cmd mangles a quoted path after /k.
 		if filepath.IsAbs(bin) {
-			return exec.Command("cmd", "/c", "start", "FoxCloud review", "/d", filepath.Dir(bin),
-				"cmd", "/k", filepath.Base(bin), "review", job).Start()
+			cmd := append([]string{"/c", "start", title, "/d", filepath.Dir(bin), "cmd", "/k", filepath.Base(bin)}, args...)
+			return exec.Command("cmd", cmd...).Start()
 		}
-		return exec.Command("cmd", "/c", "start", "FoxCloud review", "cmd", "/k", bin, "review", job).Start()
+		cmd := append([]string{"/c", "start", title, "cmd", "/k", bin}, args...)
+		return exec.Command("cmd", cmd...).Start()
 	}
 	for _, term := range []string{"x-terminal-emulator", "konsole", "gnome-terminal", "xterm"} {
 		if path, err := exec.LookPath(term); err == nil {
-			args := []string{"-e", bin, "review", job}
+			cmd := append([]string{"-e", bin}, args...)
 			if term == "gnome-terminal" {
-				args = []string{"--", bin, "review", job}
+				cmd = append([]string{"--", bin}, args...)
 			}
-			return exec.Command(path, args...).Start()
+			return exec.Command(path, cmd...).Start()
 		}
 	}
-	return fmt.Errorf("no terminal program found; run `foxcloud review %s` yourself", job)
+	return fmt.Errorf("no terminal program found; run `foxcloud %s` yourself", strings.Join(args, " "))
 }
 
 func fileExists(p string) bool {

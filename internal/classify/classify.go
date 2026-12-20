@@ -55,7 +55,7 @@ var rules = []rule{
 	// The server answers an over-long (encrypted) file name with a bare SFTP
 	// "Bad message"; this is how names of 144 bytes or more showed up in practice.
 	{regexp.MustCompile(`(?i)SSH_FX_BAD_MESSAGE|"Bad message"`),
-		Failure{KindNameTooLong, "Some file names are too long once encrypted (the limit is 143 bytes) and could not be uploaded. Run `foxcloud check-names` for the list, then shorten them or exclude them in the filter file.", false}},
+		Failure{KindNameTooLong, "Some file names are too long once encrypted (the limit is 143 bytes) and could not be uploaded. Run `foxcloud check-names <job>` for the list, then shorten them or exclude them in the filter file.", false}},
 	// Must precede the generic resync rule: it prints the same "must run --resync".
 	{regexp.MustCompile(`(?i)filters file has changed`),
 		Failure{KindFilterChange, "The filter file changed since the last bisync. Bisync has to rebuild its baseline with a full resync (newer file wins), which can move files that the new filters include or exclude. Check the filter change is intended, then resume to resync.", true}},

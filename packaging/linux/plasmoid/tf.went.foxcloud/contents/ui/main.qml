@@ -111,15 +111,19 @@ PlasmoidItem {
     function syncAll() { for (const j of jobs) { if (j.state !== "mounted") act("sync-now", j.job) } }
     function stopAll() { for (const j of jobs) { if (running.indexOf(j.state) >= 0) act("stop", j.job) } }
 
-    // Conflict resolution is a conversation, so it gets a terminal of its own:
-    // the first emulator found, detached so closing the popup does not close it.
-    function resolveConflicts() {
+    // Interactive output (conflicts, long names) is a conversation, so it gets a
+    // terminal of its own: the first emulator found, detached so closing the
+    // popup does not close it.
+    function quoted(s) { return "'" + s.replace(/'/g, "'\\''") + "'" }
+    function openCLI(args) {
         const pick = "for t in xdg-terminal-exec konsole kgx gnome-terminal xterm; do " +
             "command -v $t >/dev/null || continue; " +
             "case $t in xdg-terminal-exec) exec $t \"$@\";; gnome-terminal) exec $t -- \"$@\";; *) exec $t -e \"$@\";; esac; done; " +
             "echo 'no terminal emulator found' >&2; exit 1"
-        exec.connectSource(uniq("setsid -f sh -c '" + pick.replace(/'/g, "'\\''") + "' sh " + cli + " conflicts resolve"))
+        exec.connectSource(uniq("setsid -f sh -c '" + pick.replace(/'/g, "'\\''") + "' sh " + cli + " " + args))
     }
+    function resolveConflicts() { openCLI("conflicts resolve") }
+    function checkNames(job) { openCLI("check-names " + quoted(job)) }
 
     function has(state) { return jobs.some(j => j.state === state) }
 
@@ -376,6 +380,12 @@ PlasmoidItem {
                         text: i18n("Resume")
                         icon.name: "media-playback-start"
                         onClicked: root.act("resume", modelData.job)
+                    }
+                    PlasmaComponents.Button {
+                        visible: modelData.state === "failed" && modelData.kind === "name-too-long"
+                        text: i18n("List long names…")
+                        icon.name: "document-edit"
+                        onClicked: root.checkNames(modelData.job)
                     }
                     PlasmaComponents.Label {
                         visible: (modelData.conflicts || 0) > 0

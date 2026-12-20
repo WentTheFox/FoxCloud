@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WentTheFox/FoxCloud/internal/classify"
 	"github.com/WentTheFox/FoxCloud/internal/daemon"
 )
 
@@ -199,8 +200,11 @@ func describe(ev daemon.Event) string {
 		if ev.Message != "" {
 			s += ": " + ev.Message
 		}
-		if ev.State == daemon.StatePaused {
+		switch {
+		case ev.State == daemon.StatePaused:
 			s += " (click to resume)"
+		case ev.Kind == string(classify.KindNameTooLong):
+			s += " (click to list the names)"
 		}
 	}
 	return s

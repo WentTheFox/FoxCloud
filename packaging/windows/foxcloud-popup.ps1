@@ -293,6 +293,14 @@ function Update-Popup {
         } elseif ($j.state -eq 'paused') {
             $row.Controls.Add((New-Button 'Resume' 74 { [Cli]::Run($form, $Bin, "resume `"$jobName`"", [Action[string, int]]{ param($o, $x) }) | Out-Null }.GetNewClosure()))
         }
+        if ($j.kind -eq 'name-too-long') {
+            # Over-long encrypted names need shortening or a filter change: open
+            # the list in a terminal so it stays readable while fixing them.
+            $row.Controls.Add((New-Button 'List long names…' 132 {
+                Start-Process cmd.exe -ArgumentList '/k', "`"`"$Bin`" check-names `"$jobName`"`""
+                $form.Close()
+            }.GetNewClosure()))
+        }
         if ($j.conflicts -gt 0) {
             $row.Controls.Add((New-Button 'Resolve…' 80 {
                 # The resolver is interactive, so it gets a terminal of its own.

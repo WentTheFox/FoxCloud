@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/WentTheFox/FoxCloud/compare/v1.1.4...v1.2.0) (2026-12-21)
+
+
+### Features
+
+* **tray:** add a restart service menu item ([38a6723](https://github.com/WentTheFox/FoxCloud/commit/38a67233f13931bb3a9818dcec89b6865a7ad1f9))
+
+
+### Bug Fixes
+
+* **engine:** recognise a missing rclone and look it up again ([878f992](https://github.com/WentTheFox/FoxCloud/commit/878f992e59cc44b03950b5318b9e698ae3beec4b))
+
 ## [1.1.4](https://github.com/WentTheFox/FoxCloud/compare/v1.1.3...v1.1.4) (2026-12-20)
 
 

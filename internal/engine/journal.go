@@ -147,7 +147,7 @@ func (e *Engine) Fetch(ctx context.Context, name string, paths []string, overwri
 		args = append(args, "--ignore-existing")
 	}
 	return e.withList(paths, func(list string) error {
-		_, err := rclone.Run(ctx, e.Rclone, append(args, "--files-from-raw", list), env, e.Out, nil)
+		_, err := rclone.Run(ctx, e.rclone(), append(args, "--files-from-raw", list), env, e.Out, nil)
 		return err
 	})
 }

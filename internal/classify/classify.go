@@ -6,6 +6,7 @@ import "regexp"
 type Kind string
 
 const (
+	KindNoRclone      Kind = "no-rclone"
 	KindPermissions   Kind = "permissions"
 	KindAuth          Kind = "auth"
 	KindKnownHosts    Kind = "known-hosts"
@@ -36,6 +37,10 @@ type rule struct {
 
 // Order matters: the first matching rule wins, so specific causes go first.
 var rules = []rule{
+	// Written by rclone.RunLog, not rclone. First, because the system's reason
+	// that follows it ("access is denied") would otherwise match a later rule.
+	{regexp.MustCompile(`rclone could not be started`),
+		Failure{KindNoRclone, "rclone could not be started. Check that it is installed and in PATH, then restart the daemon. The log has the system's reason.", false}},
 	{regexp.MustCompile(`(?i)cannot find winfsp|winfsp.*not (?:found|installed)|fusermount[^\n]*(?:not found|no such file)|fuse device not found|/dev/fuse`),
 		Failure{KindNoMountDriver, "No file system driver for mounting was found. Install WinFsp (Windows, https://winfsp.dev) or FUSE (Linux: your distribution's fuse3 package), then restart the daemon.", false}},
 	{regexp.MustCompile(`(?i)mountpoint path already exists|already mounted|directory not empty|mount point is busy`),

@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -131,5 +132,23 @@ func TestBisyncDoesNotRetryResyncForever(t *testing.T) {
 	}
 	if st.Resynced || st.LastFailure == nil || st.LastFailure.Kind != string(classify.KindNeedsResync) {
 		t.Errorf("state = %+v, want resynced=false and the failure recorded", st)
+	}
+}
+
+func TestRcloneIsLookedUpAgainWhenItsPathIsGone(t *testing.T) {
+	gone := filepath.Join(t.TempDir(), "rclone")
+	dir := t.TempDir()
+	name := "rclone"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	moved := filepath.Join(dir, name)
+	if err := os.WriteFile(moved, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	e := &Engine{Rclone: gone}
+	if got := e.rclone(); got != moved {
+		t.Errorf("rclone() = %q, want %q", got, moved)
 	}
 }

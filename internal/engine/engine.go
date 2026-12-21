@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"os/exec"
 	"time"
 
 	"github.com/WentTheFox/FoxCloud/internal/classify"
@@ -181,7 +183,7 @@ func (e *Engine) Run(ctx context.Context, name string, opts RunOptions) error {
 		if err != nil {
 			return err
 		}
-		output, runErr := rclone.RunLog(ctx, e.Rclone, args, env, out, onRec)
+		output, runErr := rclone.RunLog(ctx, e.rclone(), args, env, out, onRec)
 		if opts.DryRun {
 			if runErr == nil {
 				if opts.OnPlan != nil {
@@ -224,13 +226,25 @@ func (e *Engine) Run(ctx context.Context, name string, opts RunOptions) error {
 	}
 }
 
+// rclone returns the path to run. A long-lived daemon can outlast it: a
+// package upgrade may move the program to a new versioned folder, so a path
+// that has gone is looked up in PATH again.
+func (e *Engine) rclone() string {
+	if _, err := os.Stat(e.Rclone); errors.Is(err, fs.ErrNotExist) {
+		if bin, err := exec.LookPath("rclone"); err == nil {
+			return bin
+		}
+	}
+	return e.Rclone
+}
+
 // Usage reports how full the remote storage is.
 func (e *Engine) Usage(ctx context.Context) (rclone.Usage, error) {
 	env, err := e.remoteEnv(ctx, true)
 	if err != nil {
 		return rclone.Usage{}, err
 	}
-	return rclone.About(ctx, e.Rclone, env)
+	return rclone.About(ctx, e.rclone(), env)
 }
 
 // Resume clears a job's pause so syncing can continue.

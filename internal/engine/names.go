@@ -18,7 +18,7 @@ func (e *Engine) longNames(ctx context.Context, job config.Job) ([]string, error
 		args = append(args, "--filter-from", job.FilterFile)
 	}
 	args = append(args, job.LocalPath)
-	out, err := rclone.Output(ctx, e.Rclone, args, nil)
+	out, err := rclone.Output(ctx, e.rclone(), args, nil)
 	if err != nil {
 		return nil, err
 	}

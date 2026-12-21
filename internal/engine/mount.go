@@ -95,7 +95,7 @@ func (e *Engine) Mount(ctx context.Context, name string, onReady func(), onChang
 		}
 	}()
 
-	output, runErr := rclone.RunLog(runCtx, e.Rclone, args, env, e.Out, onRec)
+	output, runErr := rclone.RunLog(runCtx, e.rclone(), args, env, e.Out, onRec)
 	close(exited)
 	<-watched
 	if ctx.Err() != nil {

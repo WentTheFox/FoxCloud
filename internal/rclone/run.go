@@ -80,5 +80,10 @@ func RunLog(ctx context.Context, bin string, args, env []string, out io.Writer, 
 	if jl != nil {
 		jl.flush()
 	}
+	// No process means no output at all, which would leave the log silent and
+	// the failure with nothing to classify.
+	if err != nil && cmd.Process == nil && ctx.Err() == nil {
+		fmt.Fprintf(io.MultiWriter(out, &tail), "rclone could not be started: %v\n", err)
+	}
 	return string(tail.b), err
 }

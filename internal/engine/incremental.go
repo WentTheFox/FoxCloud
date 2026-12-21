@@ -68,7 +68,7 @@ func (e *Engine) Apply(ctx context.Context, name string, ops delta.Ops) error {
 		return rclone.CryptRemote(path.Join(job.RemotePath, rel))
 	}
 	run := func(args ...string) (string, error) {
-		out, err := rclone.Run(ctx, e.Rclone, append(args, "-v"), env, e.Out, nil)
+		out, err := rclone.Run(ctx, e.rclone(), append(args, "-v"), env, e.Out, nil)
 		if err != nil && ctx.Err() == nil {
 			f := classify.Classify(out)
 			if f.Kind != classify.KindUnknown {

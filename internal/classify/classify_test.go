@@ -18,6 +18,8 @@ func TestClassify(t *testing.T) {
 		{"case clash", "files differ only by case", KindCaseClash, true},
 		{"name too long", `Failed to copy: Update Create failed: sftp: "Bad message" (SSH_FX_BAD_MESSAGE)`, KindNameTooLong, false},
 		{"resync", "Bisync critical error: must run --resync", KindNeedsResync, false},
+		{"rclone gone", `rclone could not be started: fork/exec C:\x\rclone.exe: The system cannot find the path specified.`, KindNoRclone, false},
+		{"rclone blocked", "rclone could not be started: fork/exec /x/rclone: permission denied", KindNoRclone, false},
 		{"unknown", "something odd", KindUnknown, false},
 	}
 	for _, tt := range tests {

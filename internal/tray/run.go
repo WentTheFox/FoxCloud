@@ -42,6 +42,7 @@ func Run(ctx context.Context, sock string, theme Theme, followTheme bool, logf f
 		offline    *systray.MenuItem
 		syncAll    *systray.MenuItem
 		updItem    *systray.MenuItem
+		restart    *systray.MenuItem
 	)
 
 	render := func() {
@@ -52,8 +53,16 @@ func Run(ctx context.Context, sock string, theme Theme, followTheme bool, logf f
 		if model.Offline {
 			offline.Show()
 			syncAll.Hide()
+			restart.Hide() // offline offers to start it instead
 		} else {
 			offline.Hide()
+			// An update swaps the daemon's files; leave it alone meanwhile.
+			if model.Installing() {
+				restart.Disable()
+			} else {
+				restart.Enable()
+			}
+			restart.Show()
 			if len(model.Jobs()) > 0 {
 				syncAll.Show()
 			} else {
@@ -170,6 +179,7 @@ func Run(ctx context.Context, sock string, theme Theme, followTheme bool, logf f
 			}()
 		}
 		updItem = systray.AddMenuItem("", "Download, verify and install the newer release")
+		restart = systray.AddMenuItem("Restart FoxCloud service", "Stop and start the daemon; a sync in progress is interrupted")
 		systray.AddSeparator()
 		quit := systray.AddMenuItem("Quit tray", "Close this icon; sync keeps running")
 
@@ -204,6 +214,18 @@ func Run(ctx context.Context, sock string, theme Theme, followTheme bool, logf f
 					}
 					render()
 					mu.Unlock()
+				case <-ctx.Done():
+					return
+				}
+			}
+		}()
+		go func() {
+			for {
+				select {
+				case <-restart.ClickedCh:
+					if out, err := restartService(); err != nil {
+						logf("restart service: %v: %s", err, out)
+					}
 				case <-ctx.Done():
 					return
 				}
@@ -268,6 +290,19 @@ func startService() (string, error) {
 	}
 	out, err := proc.Hide(cmd).CombinedOutput()
 	return string(out), err
+}
+
+// restartService stops the daemon and starts it again through the same task or
+// service as startService.
+func restartService() (string, error) {
+	if runtime.GOOS != "windows" {
+		out, err := exec.Command("systemctl", "--user", "restart", "foxcloudd").CombinedOutput()
+		return string(out), err
+	}
+	// Task Scheduler has no restart. Ending a task that is not running is not a
+	// reason to skip the start, so only the start's result counts.
+	_ = proc.Hide(exec.Command("schtasks", "/end", "/tn", "FoxCloud daemon")).Run()
+	return startService()
 }
 
 // foxcloudBin is the foxcloud executable beside this one when it is there (the

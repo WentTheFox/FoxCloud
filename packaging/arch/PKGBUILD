@@ -1,6 +1,6 @@
 # Maintainer: WentTheFox <mail@went.tf>
 pkgname=foxcloud
-pkgver=1.1.4 # x-release-please-version
+pkgver=1.2.0 # x-release-please-version
 pkgrel=2
 pkgdesc='Encrypted file sync on top of rclone, with a background daemon, tray icon and Plasma widget'
 arch=('x86_64' 'aarch64')
